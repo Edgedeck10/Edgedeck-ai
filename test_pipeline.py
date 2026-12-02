@@ -170,3 +170,27 @@ class SoccerHalftimeRegression(unittest.TestCase):
   selected=p.ai_record.choose(rows)
   self.assertEqual(len(selected),1)
   self.assertTrue(selected[0]['soccer_half_lean'])
+
+
+class SoccerPlayerPropsRegression(unittest.TestCase):
+ def test_confirmed_xi_overrides_start_history_and_box_data_grades_both_markets(self):
+  start=(p.NOW+dt.timedelta(hours=2)).isoformat()
+  future={'id':'MLS:next','sport':'MLS','event':'Away at Home','start':start,'day':p.TODAY.isoformat(),
+   'home':{'id':'h','name':'Home'},'away':{'id':'a','name':'Away'},'source_url':'https://www.espn.com'}
+  def member(pid,starter,goals,sot):
+   return {'starter':starter,'athlete':{'id':pid,'displayName':pid},'stats':[
+    {'name':'appearances','value':1},{'name':'totalGoals','value':goals},{'name':'shotsOnTarget','value':sot}]}
+  events={};boxes={}
+  for days in range(1,7):
+   g={**future,'id':f'MLS:{days}','final':True,'start':(p.NOW-dt.timedelta(days=days)).isoformat(),
+    'home':{'id':'h','name':'Home','score':2},'away':{'id':'a','name':'Away','score':0}}
+   events[g['id']]=g
+   boxes[g['id']]=p.parse_box({'rosters':[{'team':{'id':'h'},'roster':[
+    member('starter',True,0,2),member('bench',True,1,3),member('sub',False,0,0)]}]},g)
+  future['soccer_lineups']={'h':['starter']}
+  rows=p.soccer_prop_rows(events,future,boxes,[])
+  self.assertEqual({x['player_id'] for x in rows},{'starter'})
+  self.assertEqual({x['market'] for x in rows},set(p.SOCCER_PROPS))
+  self.assertTrue(all(x['odds'] is None and x['soccer_price_floor']>=-110 for x in rows))
+  for row in rows:
+   self.assertEqual(p.settle(row,events['MLS:1'],boxes),int(row['market']=='Shots on target'))

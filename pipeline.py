@@ -163,7 +163,95 @@ def soccer_half_rows(events,fixture):
  return rows
 
 
+SOCCER_PROPS=('Anytime goalscorer','Shots on target')
+
+def soccer_box(data, event):
+ rows=[]
+ for club in data.get('rosters') or []:
+  tid=str((club.get('team') or {}).get('id',''))
+  if tid not in {event[s]['id'] for s in ('home','away')}:continue
+  for member in club.get('roster') or []:
+   athlete=member.get('athlete') or {}
+   if not athlete.get('id'):continue
+   values={v.get('name'):num(v.get('value',v.get('displayValue'))) for v in member.get('stats') or []}
+   if (values.get('appearances') or 0)<1:continue
+   stats={label:values[key] for key,label in [('totalGoals','Anytime goalscorer'),('shotsOnTarget','Shots on target'),('totalShots','Shots'),('saves','Saves')]
+          if values.get(key) is not None and math.isfinite(values[key]) and values[key]>=0}
+   if not stats:continue
+   rows.append({'player_id':str(athlete['id']),'player':athlete.get('displayName') or athlete.get('fullName',''),
+    'team_id':tid,'event_id':event['id'],'start':event['start'],'sport':event['sport'],'stats':stats,
+    'starter':member.get('starter') is True,'position':(member.get('position') or {}).get('abbreviation'),
+    'source_url':event['source_url']})
+ return rows
+
+def soccer_lineups(data, event):
+ result={}
+ for club in data.get('rosters') or []:
+  tid=str((club.get('team') or {}).get('id',''))
+  if tid not in {event[s]['id'] for s in ('home','away')}:continue
+  starters={str(p['athlete']['id']) for p in club.get('roster') or []
+            if p.get('starter') is True and (p.get('athlete') or {}).get('id')}
+  if len(starters)==11:result[tid]=sorted(starters)
+ return result
+
+def soccer_prop_rows(events, event, boxes, injuries):
+ rows=[]
+ for side,other in [('home','away'),('away','home')]:
+  team,opponent=event[side],event[other]
+  recent=[g for g in team_past(events,event,team['id']) if boxes.get(g['id'])][-12:]
+  opp_past=[g for g in team_past(events,event,opponent['id']) if boxes.get(g['id'])][-10:]
+  xi=event.get('soccer_lineups',{}).get(team['id'])
+  statuses={r['player_id']:str(r['status']).strip().lower() for r in injuries if r['team_id']==team['id']}
+  players=defaultdict(list)
+  for game in recent:
+   for r in boxes[game['id']]:
+    if r['team_id']==team['id'] and r.get('starter'):players[r['player_id']].append(r)
+  recent_ids={g['id'] for g in recent[-4:]}
+  for pid,starts in players.items():
+   if len(starts)<5 or (NOW-iso(starts[-1]['start'])).days>30:continue
+   status=statuses.get(pid,'not listed')
+   if unavailable(status) or (xi is not None and pid not in xi):continue
+   if xi is None and (status not in ('not listed','active','available','probable')
+                      or sum(r['event_id'] in recent_ids for r in starts)<3):continue
+   player=starts[-1]
+   for market,line,prior,team_prior in ((SOCCER_PROPS[0],.5,.24,1.45),(SOCCER_PROPS[1],1.5,1.05,4.5)):
+    games=[r for r in starts[-10:] if market in r['stats']]
+    if len(games)<5:continue
+    values=[r['stats'][market] for r in games]
+    # Start-based exposure respects substitutions without inventing minutes or xG.
+    form=(sum(values)+5*prior)/(len(values)+5)
+    conceded=[]
+    for g in opp_past:
+     if market==SOCCER_PROPS[0]:
+      value=g['away' if g['home']['id']==opponent['id'] else 'home'].get('score')
+     else:
+      opposing=[r for r in boxes[g['id']] if r['team_id']!=opponent['id'] and r.get('starter') is not None]
+      metrics=[r['stats'][market] for r in opposing if market in r['stats']]
+      value=sum(metrics) if len(metrics)>=10 else None
+     if value is not None:conceded.append(value)
+    factor=clip((sum(conceded)+8*team_prior)/((len(conceded)+8)*team_prior),.8,1.2)
+    rate=form*factor
+    p=1-math.exp(-rate)*(1 if line==.5 else 1+rate)
+    log_key=event['id']+':'+pid+':'+market
+    PLAYER_LOGS[log_key]={'games':[{'event_id':r['event_id'],'date':r['start'],'value':r['stats'][market],
+       'opponent':events[r['event_id']]['away' if events[r['event_id']]['home']['id']==team['id'] else 'home']['name'],
+       'venue':'home' if events[r['event_id']]['home']['id']==team['id'] else 'away'} for r in games]}
+    flags=[] if xi is not None else ['Confirm starting XI']
+    if len(games)<8:flags.append('Small sample')
+    # Require a small probability margin and respect the user's -110 maximum juice.
+    price_floor=fair(max(.01,min(p-.04,110/210)))
+    row=make_row(event,market,'Over',line,rate,math.sqrt(rate),[],selection=player['player'],
+      player=player['player'],player_id=pid,team_id=team['id'],sample=len(games),log_key=log_key,
+      base_line=line,price_kind='Unpriced projection',flags=flags,recent_values=values,
+      hit_rate=sum(v>line for v in values)/len(values),soccer_prop_rate=rate,soccer_price_floor=price_floor,
+      soccer_lineup='Listed in starting XI' if xi is not None else 'Likely starter; confirm XI',
+      reasoning=f'{sum(v>line for v in values)} of {len(values)} recent starts cleared this line. Shrunk rate {form:.2f} per start; opponent adjustment ×{factor:.2f} from {len(conceded)} usable matches. Prices are model estimates.')
+    row.update(probability=round(p,5),raw_probability=round(p,5),fair_odds=fair(p))
+    rows.append(row)
+ return rows
+
 def parse_box(d,e):
+ if e['sport'] in SOCCER_SPORTS and d.get('rosters'):return soccer_box(d,e)
  rows=[]
  for block in d.get('boxscore',{}).get('players',[]):
   tid=str(block.get('team',{}).get('id',''))
@@ -249,6 +337,7 @@ def collect_availability(future):
  for e in future:
   d=previews.get(e['id'],{})
   if not e.get('odds'):e['odds']=d.get('pickcenter',[])
+  if e['sport'] in SOCCER_SPORTS:e['soccer_lineups']=soccer_lineups(d,e)
   if e['sport'] in football_weather.SPORTS:
    venue=football_weather.venue_fields((d.get('gameInfo') or {}).get('venue'))
    # Only merge fields from this game's venue, including neutral-site games.
@@ -588,6 +677,7 @@ def player_rows(events,e,box,injuries,history):
   if e['sport'] in ('NBA','WNBA','NCAAB') and (expected_minutes is None or expected_minutes<14):continue
   marketset=BASKET if e['sport'] in ('NBA','WNBA','NCAAB') else OTHER
   for market in marketset:
+   if e['sport'] in SOCCER_SPORTS and market=='Shots on target':continue
    pairs=[(x,expanded(x['stats']).get(market)) for x in recent];pairs=[(x,v) for x,v in pairs if v is not None]
    if len(pairs)<5:continue
    log_key=e['id']+':'+pid+':'+market
@@ -763,7 +853,7 @@ def main():
   for side in ('home','away'):
    for g in team_past(events,e,e[side]['id'])[-12:]:
     football=g['sport'] in ('NFL','NCAAF')
-    if not box.get(g['id']) or cache['box_schema'].get(g['id'])!=(6 if football else 4) or (football and g['id'] not in first_scores):needed[g['id']]=g
+    if not box.get(g['id']) or cache['box_schema'].get(g['id'])!=(6 if football else 7 if g['sport'] in SOCCER_SPORTS else 4) or (football and g['id'] not in first_scores):needed[g['id']]=g
  for r in history+ai_ledger:
   if r.get('outcome') is None and r.get('player_id') and r['event_id'] in events and events[r['event_id']].get('final'):needed[r['event_id']]=events[r['event_id']]
  # Prioritize NBA player model on initial backfill, then other leagues. 180 max per run.
@@ -777,7 +867,7 @@ def main():
  for key,d in parallel([(e['id'],summary,(e,)) for e in target]):
   rows=parse_box(d,events[key])
   if rows:
-   box[key]=rows;cache['box_schema'][key]=6 if events[key]['sport'] in ('NFL','NCAAF') else 4
+   box[key]=rows;cache['box_schema'][key]=6 if events[key]['sport'] in ('NFL','NCAAF') else 7 if events[key]['sport'] in SOCCER_SPORTS else 4
    if events[key]['sport'] in ('NFL','NCAAF') and isinstance(d.get('scoringPlays'),list):
     first_scores[key]=first_touchdown(d,rows)
  write('cache.json',cache);write('events.json',events)
@@ -807,12 +897,15 @@ def main():
    statuses[e['id']]=reconcile_football_availability(events,e,prediction_box,statuses[e['id']])
    injuries.extend(statuses[e['id']])
   e['availability_impact']=injury_impact(events,e,prediction_box,statuses[e['id']])
-  rows+=team_rows(events,e,history);rows+=player_rows(events,e,prediction_box,statuses[e['id']],history)
-  if e['sport'] in SOCCER_SPORTS:rows+=soccer_half_rows(events,e)
+  rows+=team_rows(events,e,history)
+  if e['sport'] in SOCCER_SPORTS:
+   rows+=soccer_half_rows(events,e)
+   rows+=soccer_prop_rows(events,e,prediction_box,statuses[e['id']])
+  rows+=player_rows(events,e,prediction_box,statuses[e['id']],history)
   e.pop('football_rosters',None)
  learning=ai_record.calibration(ai_ledger,NOW.isoformat(),model_for)
  for row in rows:
-  if row['market']!=SOCCER_HALF:ai_record.apply(row,learning)
+  if row['market']!=SOCCER_HALF and 'soccer_prop_rate' not in row:ai_record.apply(row,learning)
  by_event=defaultdict(list)
  for row in rows:by_event[row['event_id']].append(row)
  current_football={}
@@ -860,7 +953,7 @@ def main():
  write('history-view.json',feed_transport.history_view(history))
  write('pick-record.json',feed_transport.history_view(ai_ledger))
  write('latest.json',feed_transport.compact(report,DATA/'details'))
- write('status.json',{'generated_at':NOW.isoformat(),'day':TODAY.isoformat(),'version':MODEL,'refresh_minutes':15,'transport_version':3,'games':len(future),'recommendations':len(rows),'source_errors':len(ERRORS),'soccer_first_half_lines':sum(r['market']==SOCCER_HALF for r in rows),'football_weather':{status:sum(e.get('weather',{}).get('status')==status for e in future) for status in sorted({e['weather']['status'] for e in future if 'weather' in e})}})
+ write('status.json',{'generated_at':NOW.isoformat(),'day':TODAY.isoformat(),'version':MODEL,'refresh_minutes':15,'transport_version':3,'games':len(future),'recommendations':len(rows),'source_errors':len(ERRORS),'soccer_player_prop_lines':sum('soccer_prop_rate' in r for r in rows),'soccer_first_half_lines':sum(r['market']==SOCCER_HALF for r in rows),'football_weather':{status:sum(e.get('weather',{}).get('status')==status for e in future) for status in sorted({e['weather']['status'] for e in future if 'weather' in e})}})
  print(f'{len(future)} upcoming games | {len(rows)} lines | {sum(bool(r.get("player_id")) for r in rows)} player lines | {len(settled)} settled | {len(ERRORS)} feed errors')
 if __name__=='__main__':main()
 

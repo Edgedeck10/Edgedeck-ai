@@ -4,6 +4,7 @@ from collections import defaultdict
 GROUPS={'NFL':'Pro Football','CFL':'Pro Football','UFL':'Pro Football','NCAAF':'College Football','NBA':'Pro Basketball','WNBA':'Pro Basketball','NCAAB':'College Basketball','NCAAW':'College Basketball','NHL':'Hockey','MLB':'Baseball','EPL':'Soccer','MLS':'Soccer','PGA':'Golf','LPGA':'Golf'}
 def mean(xs):return st.mean(xs) if xs else None
 def supported(r):
+ if 'soccer_prop_rate' in r:return False  # Daily soccer leaders are model leans, tracked in Forecasts.
  if r.get('sample',0)<(5 if r.get('player_id') else 1):return False
  if r.get('soccer_half_lean') and r.get('sample',0)>=5:return True
  if r.get('odds') is not None:return (r.get('expected_roi_pct') or 0)>0

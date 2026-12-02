@@ -1,8 +1,9 @@
 /* Opportunity evidence and approximate empirical-dependence parlay research. */
 function engineFor(r){return r.frozen_model||report.player_logs?.[r.log_key]?.model||null}
 function enginePrice(r,line=r.line,side=r.side,odds=r.odds){
- if(Number.isFinite(r.soccer_first_half_rate)){
-  const rate=r.soccer_first_half_rate;
+ const soccerRate=r.soccer_first_half_rate??r.soccer_prop_rate;
+ if(Number.isFinite(soccerRate)){
+  const rate=soccerRate;
   const term=(k)=>{let mass=Math.exp(-rate),cdf=mass;for(let i=1;i<=k;i++){mass*=rate/i;cdf+=mass}return {mass,cdf}};
   const cutoff=Math.ceil(line)-1;
   const under=cutoff<0?0:cutoff>=50?1:term(cutoff).cdf;
@@ -19,7 +20,7 @@ function enginePrice(r,line=r.line,side=r.side,odds=r.odds){
  return {probability:p,push_probability:push,fair_odds:fair(conditional),probability_range_80:[Math.min(...ps),Math.max(...ps)],expected_roi_pct:evs.length?100*(p*(decimal(odds)-1)-(1-p-push)):null,ev_lower_80_pct:evs.length?100*Math.min(...evs):null,probability_positive_ev:null};
 }
 function evidencePanel(r){
- if(Number.isFinite(r.soccer_first_half_rate))return '';
+ if(Number.isFinite(r.soccer_first_half_rate??r.soccer_prop_rate))return '';
  const m=engineFor(r);if(!m)return '<details><summary>Model coverage</summary><p class="small">Legacy game model or user-supplied estimate. The opportunity engine has not been applied to this selection.</p></details>';
  const priced=enginePrice(r),range=priced.probability_range_80;const context=matchupPanel(m);
  return `<details class="view-guide"><summary>Opportunity, uncertainty & value</summary><p><b>${esc(r.selection_status||'Research estimate')}</b> · ${esc(m.status)}</p>${context}<div class="mini"><div><span>Median / 80% outcome range</span><b>${fmt(m.median)} · ${m.outcome_range_80.map(fmt).join('–')}</b></div><div><span>Workload sensitivity range</span><b>${range.map(pct).join('–')}</b></div><div><span>Push probability</span><b>${pct(priced.push_probability)}</b></div></div><p><b>Opportunity:</b> ${fmt(m.expected_opportunity)} ${esc(m.opportunity_unit)}; workload range ${m.workload_range_80.map(fmt).join('–')}.<br><b>Production:</b> ${fmt(m.shrunk_rate)} per opportunity. Player credibility ${pct(m.credibility_weight)}${m.credibility_fit?' · K '+fmt(m.credibility_fit.K)+' fitted from '+m.credibility_fit.peer_players+' peer players':' · insufficient peer fit; no fitted shrinkage claimed'}.<br><b>Distribution:</b> ${esc(m.method)}.</p><p><b>History:</b> ${m.history_window.selected_games} games used of ${m.history_window.available_games} available. ${esc(m.history_window.selection_status||'')}. Chronological holdout MAE ${fmt(m.history_window.holdout_mae)} across ${m.history_window.evaluation_games} games. This evaluates the window baseline, not the full model or betting strategy.</p><p><b>Actual-price value:</b> ${r.odds==null?'Unavailable until you enter an actual sportsbook price. A favorable projection alone is not evidence of value.':`Expected return ${fmt(priced.expected_roi_pct)}%; lowest workload-scenario return ${fmt(priced.ev_lower_80_pct)}%. This is sensitivity, not posterior confidence.`}</p><p><b>What can invalidate this estimate:</b> ${esc(m.missing_inputs.join('; '))}. ${m.fallback?'Opportunity fields missing: this selection uses a per-game fallback.':''}</p><p class="small">${esc(m.uncertainty_note)} No validated accuracy or guaranteed edge is implied. Last training game: ${esc(date(m.training_end))}.</p></details>`;
@@ -42,7 +43,9 @@ function matchupPanel(m){const x=m.matchup_framework;if(!x)return '';return `<di
 function projectionPanel(r){
  const e=r.projection_evidence||report.game_evidence?.[r.projection_evidence_ref||r.event_id],m=engineFor(r);let body='';
  const n=v=>Number.isFinite(v)?Number(v).toFixed(2):'—';
- if(e?.kind==='team'){
+ if(Number.isFinite(r.soccer_prop_rate)){
+  body=`<p>${esc(r.reasoning)} <b>${esc(r.soccer_lineup)}</b>. The model uses starts and a Poisson distribution to estimate the chances of clearing the line.</p>`;
+ }else if(e?.kind==='team'){
   const team=t=>`<h4>${esc(t.team_name)}</h4><p>Scoring: ${n(t.scoring_average)} per game (${t.scoring_games} games${t.fallback_scoring?'; league default used':''}). Opponent ${esc(t.opponent_name)} allows ${n(t.opponent_allowed_average)} (${t.opponent_defense_games} games${t.fallback_defense?'; league default used':''}).<br><b>(${n(t.scoring_average)} + ${n(t.opponent_allowed_average)}) ÷ 2 = ${n(t.blend)}</b><br>Rest: ${n(t.rest_adjustment)} · venue: ${n(t.venue_adjustment)} · injury: ${n(t.availability_impact?.points??0)}${t.weather_adjustment!=null?' · weather: '+n(t.weather_adjustment):''} → <b>${n(t.projected_score)} projected points</b>.</p>`;
   body=team(e.home)+team(e.away)+`<p><b>Total: ${n(e.home.projected_score)} + ${n(e.away.projected_score)} = ${n(e.total)}</b>.<br>Home margin: ${n(e.home.projected_score)} − ${n(e.away.projected_score)} = ${n(e.home_margin)}. ${r.market==='Spread'?'Spread coverage is evaluated against the selected team margin plus its handicap.':r.market==='Moneyline'?'Moneyline probability uses the home-margin distribution; away wins are its opposite side.':''}</p><details><summary>Historical score evidence</summary><ul>${[...new Map([...(e.home.source_games||[]),...(e.away.source_games||[])].map(g=>[g.event_id,g])).values()].sort((a,b)=>a.date.localeCompare(b.date)).map(g=>`<li>${esc(date(g.date))} · ${esc(g.event)} · home ${n(g.home_score)}, away ${n(g.away_score)}</li>`).join('')}</ul></details><p class="small">${esc(e.limitations.join(' '))}</p>`;
  }else if(e?.kind==='soccer_half'){
