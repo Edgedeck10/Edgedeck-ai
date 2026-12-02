@@ -15,6 +15,8 @@ import football_weather
 ROOT=pathlib.Path(__file__).parent; DATA=ROOT/'data'/'classic'; DATA.mkdir(parents=True,exist_ok=True)
 NOW=dt.datetime.now(dt.timezone.utc); TODAY=NOW.astimezone(ZoneInfo('America/Indiana/Indianapolis')).date()
 SPORTS={'NBA':'basketball/nba','NFL':'football/nfl','NHL':'hockey/nhl','MLB':'baseball/mlb','NCAAF':'football/college-football','NCAAB':'basketball/mens-college-basketball','WNBA':'basketball/wnba','EPL':'soccer/eng.1','MLS':'soccer/usa.1'}
+SOCCER_SPORTS={'EPL','MLS'}
+SOCCER_HALF='1st half goals'
 DEFAULTS={'NBA':(112,15),'NCAAB':(74,12),'WNBA':(81,12),'NFL':(23,10),'NCAAF':(28,15),'MLB':(4.5,3),'NHL':(3,1.8),'EPL':(1.4,1.3),'MLS':(1.5,1.4)}
 BASE_MODEL='opportunity-4.2.0'
 MODEL='opportunity-4.4.0'
@@ -77,6 +79,90 @@ def scoreboard(sport,day):
  return [x for e in d.get('events',[]) if (x:=event(e,sport))]
 def schedule(sport,team):return fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]}/teams/{team}/schedule')
 def summary(e):return fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[e["sport"]]}/summary?event={e["espn_id"]}')
+def verified_soccer_half(competition):
+ """Read completed soccer first/second half splits; retain zero as a real score."""
+ status=(competition.get('status') or {}).get('type',{})
+ if not status.get('completed') or status.get('name') not in ('STATUS_FULL_TIME','STATUS_FINAL'):
+  return None
+ scores={}
+ for team in competition.get('competitors',[]):
+  halves=team.get('linescores') or []
+  if len(halves)!=2:continue
+  goals=[num(x.get('value',x.get('displayValue'))) for x in halves]
+  final=num(team.get('score'))
+  if all(g is not None and math.isfinite(g) and g>=0 and g.is_integer() for g in goals) and sum(goals)==final:
+   scores[team.get('homeAway')]=int(goals[0])
+ return scores if {'home','away'}<=scores.keys() else None
+
+def collect_soccer_halves(events,future,history,cache,limit=64):
+ saved=cache.setdefault('soccer_halftime',{})
+ for e in events.values():
+  if e['sport'] in SOCCER_SPORTS and e.get('final') and e['id'] in saved:
+   e['soccer_halftime']=saved[e['id']]
+ needed={}
+ # Grade previously published forecasts first, then acquire recent form for upcoming teams.
+ for row in reversed(history):
+  if row.get('market')!=SOCCER_HALF or row.get('outcome') is not None:continue
+  game=events.get(row['event_id'])
+  if game and game.get('final') and game['id'] not in saved:needed[game['id']]=game
+ team_games={}
+ for fixture in future:
+  if fixture['sport'] in SOCCER_SPORTS:
+   for side in ('home','away'):
+    tid=fixture[side]['id'];key=(fixture['sport'],tid)
+    if key not in team_games:team_games[key]=list(reversed(team_past(events,fixture,tid)[-10:]))
+ for depth in range(10):
+  for games in team_games.values():
+   if depth<len(games):
+    game=games[depth]
+    if game['id'] not in saved:needed.setdefault(game['id'],game)
+ for key,data in parallel([(e['id'],summary,(e,)) for e in list(needed.values())[:limit]]):
+  competition=next((c for c in (data.get('header') or {}).get('competitions',[])
+                    if str(c.get('id'))==events[key]['espn_id']),None)
+  half=verified_soccer_half(competition or {})
+  if half is not None:
+   saved[key]=half
+   events[key]['soccer_halftime']=half
+
+def soccer_half_rows(events,fixture):
+ def sample(team_id):
+  games=[]
+  for g in reversed(team_past(events,fixture,team_id)):
+   score=g.get('soccer_halftime')
+   if not score:continue
+   side='home' if g['home']['id']==team_id else 'away'
+   other='away' if side=='home' else 'home'
+   games.append({'date':g['start'],'opponent':g[other]['name'],'for':score[side],
+                 'against':score[other],'value':score[side]+score[other]})
+   if len(games)==10:break
+  return games
+ home=sample(fixture['home']['id']);away=sample(fixture['away']['id'])
+ count=min(len(home),len(away))
+ if count<5:return []
+ prior=.65 if fixture['sport']=='EPL' else .70
+ def rate(games,metric):
+  return (sum(g[metric] for g in games)+5*prior)/(len(games)+5)
+ home_rate=(rate(home,'for')+rate(away,'against'))/2
+ away_rate=(rate(away,'for')+rate(home,'against'))/2
+ total=home_rate+away_rate
+ evidence={'kind':'soccer_half','home_rate':round(home_rate,3),'away_rate':round(away_rate,3),
+           'home_games':home,'away_games':away,'prior_per_team':prior}
+ rows=[]
+ for line in (.5,1.5):
+  under=math.exp(-total)*(1 if line==.5 else 1+total)
+  for side,p in [('Over',1-under),('Under',under)]:
+   row=make_row(fixture,SOCCER_HALF,side,line,total,math.sqrt(total),[],selection=fixture['event'],
+     sample=count,price_kind='Unpriced projection',soccer_first_half_rate=total,
+     projection_evidence=evidence,
+     reasoning='Verified halftime goals scored and conceded from each team’s recent matches. Rates are shrunk toward a league starting assumption and combined in a Poisson model.',
+     flags=['Limited halftime history'] if count<8 else [])
+   row.update(probability=round(p,5),raw_probability=round(p,5),fair_odds=fair(p))
+   rows.append(row)
+ best=max(rows,key=lambda r:r['probability'])
+ if best['probability']>=.55:best['soccer_half_lean']=True
+ return rows
+
+
 def parse_box(d,e):
  rows=[]
  for block in d.get('boxscore',{}).get('players',[]):
@@ -576,6 +662,7 @@ def actual_value(r,e,box):
  if r.get('player_id'):
   found=next((x for x in box.get(e['id'],[]) if x['player_id']==r['player_id']),None)
   return expanded(found['stats']).get(market) if found else None
+ if market==SOCCER_HALF:return sum(e['soccer_halftime'].values()) if e.get('soccer_halftime') else None
  if market=='Total':return e['home']['score']+e['away']['score']
  if market=='Team total':return e['home' if r.get('team_id')==e['home']['id'] else 'away']['score']
  if market=='Spread':return e[side]['score']-e['away' if side=='home' else 'home']['score']
@@ -595,6 +682,7 @@ def settle(r,e,box):
   if side not in ('home','away'):side='home' if r.get('selection')==e['home']['name'] else 'away'
   return int(e[side]['score']>e['away' if side=='home' else 'home']['score'])
  elif market=='Spread':actual=e[side]['score']-e['away' if side=='home' else 'home']['score']+line;line=0;side='Over'
+ elif market==SOCCER_HALF:actual=actual_value(r,e,box)
  elif market=='Total':actual=e['home']['score']+e['away']['score']
  elif market=='Team total':actual=next((e[s]['score'] for s in ('home','away') if e[s]['id']==r.get('team_id')),None)
  elif market in ('1st half total','1st quarter total'):
@@ -693,6 +781,7 @@ def main():
    if events[key]['sport'] in ('NFL','NCAAF') and isinstance(d.get('scoringPlays'),list):
     first_scores[key]=first_touchdown(d,rows)
  write('cache.json',cache);write('events.json',events)
+ collect_soccer_halves(events,future,history,cache)
  injuries=collect_availability(future)
  football_weather.collect(future,cache,fetch,parallel,NOW)
  write('cache.json',cache);write('events.json',events)
@@ -719,9 +808,11 @@ def main():
    injuries.extend(statuses[e['id']])
   e['availability_impact']=injury_impact(events,e,prediction_box,statuses[e['id']])
   rows+=team_rows(events,e,history);rows+=player_rows(events,e,prediction_box,statuses[e['id']],history)
+  if e['sport'] in SOCCER_SPORTS:rows+=soccer_half_rows(events,e)
   e.pop('football_rosters',None)
  learning=ai_record.calibration(ai_ledger,NOW.isoformat(),model_for)
- for row in rows:ai_record.apply(row,learning)
+ for row in rows:
+  if row['market']!=SOCCER_HALF:ai_record.apply(row,learning)
  by_event=defaultdict(list)
  for row in rows:by_event[row['event_id']].append(row)
  current_football={}
@@ -769,7 +860,7 @@ def main():
  write('history-view.json',feed_transport.history_view(history))
  write('pick-record.json',feed_transport.history_view(ai_ledger))
  write('latest.json',feed_transport.compact(report,DATA/'details'))
- write('status.json',{'generated_at':NOW.isoformat(),'day':TODAY.isoformat(),'version':MODEL,'refresh_minutes':15,'transport_version':3,'games':len(future),'recommendations':len(rows),'source_errors':len(ERRORS),'football_weather':{status:sum(e.get('weather',{}).get('status')==status for e in future) for status in sorted({e['weather']['status'] for e in future if 'weather' in e})}})
+ write('status.json',{'generated_at':NOW.isoformat(),'day':TODAY.isoformat(),'version':MODEL,'refresh_minutes':15,'transport_version':3,'games':len(future),'recommendations':len(rows),'source_errors':len(ERRORS),'soccer_first_half_lines':sum(r['market']==SOCCER_HALF for r in rows),'football_weather':{status:sum(e.get('weather',{}).get('status')==status for e in future) for status in sorted({e['weather']['status'] for e in future if 'weather' in e})}})
  print(f'{len(future)} upcoming games | {len(rows)} lines | {sum(bool(r.get("player_id")) for r in rows)} player lines | {len(settled)} settled | {len(ERRORS)} feed errors')
 if __name__=='__main__':main()
 

@@ -138,3 +138,35 @@ class FootballAvailabilityRegression(unittest.TestCase):
   baseline=p.team_factors(events,fixture,'home')[0]
   fixture['availability_impact']=effects
   self.assertLess(p.team_factors(events,fixture,'home')[0],baseline)
+
+
+class SoccerHalftimeRegression(unittest.TestCase):
+ def test_parse_completed_half_and_grade_without_full_time_leakage(self):
+  comp={'status':{'type':{'completed':True,'name':'STATUS_FULL_TIME'}},
+        'competitors':[{'homeAway':'home','score':'2','linescores':[{'displayValue':'0'},{'displayValue':'2'}]},
+                       {'homeAway':'away','score':'2','linescores':[{'displayValue':'1'},{'displayValue':'1'}]}]}
+  half=p.verified_soccer_half(comp)
+  self.assertEqual(half,{'home':0,'away':1})
+  match={'id':'EPL:a','final':True,'soccer_halftime':half}
+  lean={'market':p.SOCCER_HALF,'line':1.5,'side':'Under'}
+  self.assertEqual(p.settle(lean,match,{}),1)
+  self.assertEqual(p.actual_value(lean,match,{}),1)
+  self.assertIsNone(p.settle(lean,{'id':'EPL:a','final':True},{}))
+  comp['competitors'][0]['score']='3'
+  self.assertIsNone(p.verified_soccer_half(comp))
+
+ def test_sides_and_thresholds_use_one_consistent_distribution(self):
+  upcoming={'id':'EPL:new','sport':'EPL','event':'Away at Home','start':'2026-12-02T20:00Z','day':'2026-12-02',
+            'home':{'id':'h','name':'Home'},'away':{'id':'a','name':'Away'},'source_url':'https://www.espn.com'}
+  past={}
+  for day in range(1,6):
+   g={**upcoming,'id':str(day),'start':f'2026-11-{day:02d}T20:00Z','final':True,'soccer_halftime':{'home':0,'away':1}}
+   past[g['id']]=g
+  rows=p.soccer_half_rows(past,upcoming)
+  self.assertEqual(len(rows),4)
+  self.assertAlmostEqual(rows[0]['probability']+rows[1]['probability'],1)
+  self.assertGreater(rows[0]['probability'],rows[2]['probability'])
+  self.assertIsNone(rows[0]['odds'])
+  selected=p.ai_record.choose(rows)
+  self.assertEqual(len(selected),1)
+  self.assertTrue(selected[0]['soccer_half_lean'])

@@ -5,10 +5,11 @@ GROUPS={'NFL':'Pro Football','CFL':'Pro Football','UFL':'Pro Football','NCAAF':'
 def mean(xs):return st.mean(xs) if xs else None
 def supported(r):
  if r.get('sample',0)<(5 if r.get('player_id') else 1):return False
+ if r.get('soccer_half_lean') and r.get('sample',0)>=5:return True
  if r.get('odds') is not None:return (r.get('expected_roi_pct') or 0)>0
  return bool(r.get('player_id') and r.get('projection') is not None and r.get('line') is not None and r['side']=='Over' and r['projection']>r['line'] and r['probability']>.5)
 def choose(rows):
- candidates=[r for r in rows if supported(r) and (not r.get('player_id') or r['side']=='Over' and r['line']==r.get('base_line')) and -200<=(r.get('odds') if r.get('odds') is not None else r.get('fair_odds',-99999))<=200 and not any(str(f).lower() in ('out','suspended','injured reserve','questionable','doubtful') for f in r.get('flags',[]))]
+ candidates=[r for r in rows if supported(r) and (not r.get('player_id') or r['side']=='Over' and r['line']==r.get('base_line')) and (r.get('soccer_half_lean') or -200<=(r.get('odds') if r.get('odds') is not None else r.get('fair_odds',-99999))<=200) and not any(str(f).lower() in ('out','suspended','injured reserve','questionable','doubtful') for f in r.get('flags',[]))]
  candidates.sort(key=lambda r:(-(r.get('odds') is not None and (r.get('expected_roi_pct') or 0)>0),-bool(r.get('player_id')),-(r.get('expected_roi_pct') or 0) if r.get('odds') is not None else 0,-r.get('sample',0),-r['probability']))
  seen=set();result=[]
  for r in candidates:
