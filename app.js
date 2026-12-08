@@ -185,6 +185,7 @@ function renderHistory(){
  if(source)setOptions('historySport',source.map(r=>r.sport).filter(Boolean),'All sports');
  const scope=historySelection();
  if(!scope){$('historyRows').textContent='Loading pick records…';$('historyMore').hidden=true;return}
+ renderAlternativeResults(scope);
  const rates=Object.entries(historyCategories).map(([name,select])=>{
   const counts={wins:0,losses:0,pushes:0,pending:0};
   for(const r of scope)if(select(r))counts[r.outcome===1?'wins':r.outcome===0?'losses':r.outcome==='push'?'pushes':'pending']++;
@@ -527,4 +528,31 @@ function trendPanel(trends){
  table(['Sport','Group','W–L–P','Win %','Priced','Avg odds','ROI'],trends.map(r=>[r.sport,r.band,r.wins+'–'+r.losses+'–'+r.pushes,pct(r.hit_rate),r.priced_settled,r.average_decimal_odds?.toFixed(2)??'—',r.roi_pct==null?'—':fmt(r.roi_pct)+'%']))+'</details>'+
  '<details><summary>Original vs. adjusted line results</summary><p class="small">Compare prices saves the first qualifying pair before game start on this device. Both lines use the same final stat and their recorded quotes. '+paired.length+' graded · '+(pairs.length-paired.length)+' awaiting final stats.</p>'+
  table(['Line','W–L–P','Win %','Avg odds','ROI'],sides)+'</details>';
+}
+
+function historicalAlternative(r){
+ if(!Number.isFinite(r.line)||!['win','loss','push'].includes(r.outcome===1?'win':r.outcome===0?'loss':r.outcome))return null;
+ if(!Number.isFinite(r.actual_value))return null;
+ let line;
+ if(r.player_id&&r.side==='Over')line=Math.max(.5,r.line-(/ yards$/i.test(r.market)?5:1));
+ else if(r.market==='Spread')line=r.line+(['NFL','NCAAF'].includes(r.sport)?2.5:1);
+ else if(r.market==='Total'&&['Over','Under'].includes(r.side))line=r.line+(r.side==='Under'?1:-1);
+ else return null;
+ if(line===r.line||(r.market==='Total'&&line<0))return null;
+ const margin=l=>r.market==='Spread'?r.actual_value+l:r.side==='Under'?l-r.actual_value:r.actual_value-l;
+ const grade=l=>Math.abs(margin(l))<1e-8?'push':margin(l)>0?1:0;
+ if(grade(r.line)!==r.outcome)return null;
+ return {r,line,outcome:grade(line)};
+}
+function renderAlternativeResults(scope){
+ let host=$('alternativeResults');
+ if(!host){host=document.createElement('section');host.id='alternativeResults';$('pickRates').before(host)}
+ const category=historyCategories[$('historyCategory').value];
+ const base=scope.filter(r=>!category||category(r));
+ const pairs=base.map(historicalAlternative).filter(Boolean);
+ const stats=(rows,alt)=>{const outcomes=rows.map(p=>alt?p.outcome:p.r.outcome),w=outcomes.filter(x=>x===1).length,l=outcomes.filter(x=>x===0).length,p=outcomes.filter(x=>x==='push').length;return {w,l,p,rate:w+l?w/(w+l):null}};
+ const groups=[['Overall',pairs],...Array.from(new Set(pairs.map(p=>p.r.sport))).sort().map(s=>[s,pairs.filter(p=>p.r.sport===s)]),...Array.from(new Set(pairs.map(p=>p.r.market))).sort().map(m=>['Market: '+m,pairs.filter(p=>p.r.market===m)])];
+ const rows=groups.map(([name,ps])=>{const a=stats(ps,false),b=stats(ps,true),gain=a.rate==null||b.rate==null?'—':((b.rate-a.rate)*100).toFixed(1)+' pp';return '<tr><td>'+esc(name)+'</td><td>'+ps.length+'</td><td>'+a.w+'–'+a.l+'–'+a.p+' · '+pct(a.rate)+'</td><td>'+b.w+'–'+b.l+'–'+b.p+' · '+pct(b.rate)+'</td><td>'+gain+'</td><td>'+ps.filter(p=>p.r.outcome===0&&p.outcome===1).length+'</td></tr>'}).join('');
+ const result=x=>x===1?'Win':x===0?'Loss':'Push';
+ host.innerHTML='<h3>Original vs alternative lines</h3><p class="small">Historical fixed-rule backtest, not a record of published alternative recommendations. Same final statistic for both lines. Player overs: 5 yards or 1 stat lower; football spreads: +2.5 points; other spreads: +1; totals: 1 point easier. No alternate prices or ROI inferred. Pushes excluded from win rate. '+pairs.length+' comparable graded records of '+base.length+' filtered records; remaining records are pending, unsupported or lack consistent final statistics.</p><div style="overflow-x:auto"><table><thead><tr><th>Group</th><th>Pairs</th><th>Original W–L–P / Win %</th><th>Alternative W–L–P / Win %</th><th>Change</th><th>Losses to wins</th></tr></thead><tbody>'+rows+'</tbody></table></div><details><summary>Individual comparisons (latest 100)</summary>'+pairs.slice().sort((a,b)=>String(b.r.start).localeCompare(String(a.r.start))).slice(0,100).map(p=>'<p class="small">'+esc(p.r.sport+' · '+p.r.selection+' · '+p.r.market)+' · '+esc(date(p.r.start))+' · original '+fmt(p.r.line)+' ('+result(p.r.outcome)+') → alternative '+fmt(p.line)+' ('+result(p.outcome)+') · final '+fmt(p.r.actual_value)+'</p>').join('')+'</details>';
 }
