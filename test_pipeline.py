@@ -1,6 +1,20 @@
 import unittest, datetime as dt
+from unittest.mock import patch
 import pipeline as p
 class PipelineTest(unittest.TestCase):
+ def test_soccer_scoreboard_includes_competitions_outside_models(self):
+  fixture={'id':'42','uid':'s:600~l:775~e:42','date':'2026-12-08T01:00Z',
+      'name':'Away at Home','competitions':[{'competitors':[
+          {'homeAway':'home','team':{'displayName':'Home'}},
+          {'homeAway':'away','team':{'displayName':'Away'}}],
+          'status':{'type':{'state':'in','description':'Second Half'}}}]}
+  with patch.object(p,'fetch',return_value={'events':[fixture]}) as fetch:
+   games=p.soccer_scoreboard('2026-12-08',{'775':('uefa.champions','UEFA Champions League')})
+  self.assertIn('/soccer/all/scoreboard?dates=20261208',fetch.call_args.args[0])
+  self.assertEqual([(g['sport'],g['competition'],g['day'],g['state']) for g in games],
+      [('SOC-775','UEFA Champions League','2026-12-07','in')])
+  self.assertTrue(games[0]['source_url'].endswith('/42'))
+
  def setUp(self):
   self.e={'id':'NBA:t','espn_id':'t','sport':'NBA','event':'Away at Home','start':(p.NOW+dt.timedelta(hours=3)).isoformat(),'day':p.TODAY.isoformat(),'home':{'id':'h','name':'Home','score':100,'periods':[25,25,25,25]},'away':{'id':'a','name':'Away','score':90,'periods':[20,20,25,25]},'final':True,'source_url':'https://www.espn.com','odds':[]}
  def test_grade_exact_markets(self):

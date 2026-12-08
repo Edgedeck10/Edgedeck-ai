@@ -64,7 +64,7 @@ def dec(odds):return 1+100/abs(odds) if odds<0 else 1+odds/100
 def fair(p):return round(-100*p/(1-p)) if p>=.5 else round(100*(1-p)/p)
 def mean(a,default=0):return st.mean(a) if a else default
 
-def event(e,sport):
+def event(e,sport,source_url=None):
  comps=e.get('competitions') or []
  if not comps:return None
  c=comps[0];sides={t.get('homeAway'):t for t in c.get('competitors',[])}
@@ -72,11 +72,40 @@ def event(e,sport):
  status=(c.get('status') or e.get('status') or {}).get('type',{})
  def team(t):
   x=t.get('team',{});return {'id':str(x.get('id',t.get('id',''))),'name':x.get('displayName',''),'abbr':x.get('abbreviation',''),'logo':x.get('logo'),'score':num(t.get('score')),'periods':[num(z.get('value')) for z in t.get('linescores',[])],'stats':{z['name']:num(z.get('displayValue')) for z in t.get('statistics',[]) if z.get('name')},'record':next((z.get('summary') for z in t.get('records',[]) if z.get('type')=='total'),None)}
- return {'id':sport+':'+str(e['id']),'espn_id':str(e['id']),'sport':sport,'event':e.get('name',''),'start':e.get('date'),'day':iso(e.get('date')).astimezone(ZoneInfo('America/Indiana/Indianapolis')).date().isoformat(),'home':team(sides['home']),'away':team(sides['away']),'final':bool(status.get('completed')),'state':status.get('state','pre'),'status':status.get('description',''),'odds':c.get('odds',[]),'venue':football_weather.venue_fields(c.get('venue')) if sport in football_weather.SPORTS else None,'source_url':next((x['href'] for x in e.get('links',[]) if 'summary' in x.get('rel',[])),f'https://www.espn.com/{SPORTS[sport].split("/")[1]}/game/_/gameId/{e["id"]}')}
+ return {'id':sport+':'+str(e['id']),'espn_id':str(e['id']),'sport':sport,'event':e.get('name',''),'start':e.get('date'),'day':iso(e.get('date')).astimezone(ZoneInfo('America/Indiana/Indianapolis')).date().isoformat(),'home':team(sides['home']),'away':team(sides['away']),'final':bool(status.get('completed')),'state':status.get('state','pre'),'status':status.get('description',''),'odds':c.get('odds',[]),'venue':football_weather.venue_fields(c.get('venue')) if sport in football_weather.SPORTS else None,'source_url':next((x['href'] for x in e.get('links',[]) if 'summary' in x.get('rel',[])),source_url or f'https://www.espn.com/{SPORTS[sport].split("/")[1]}/game/_/gameId/{e["id"]}')}
 def scoreboard(sport,day):
  division="&groups=90" if sport=="NCAAF" else ""
  d=fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]}/scoreboard?dates={day.replace("-","")}&limit=200{division}')
  return [x for e in d.get('events',[]) if (x:=event(e,sport))]
+
+def soccer_scoreboard(day,catalog):
+ date=day.replace('-','')
+ payload=fetch(f'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates={date}&limit=1000')
+ fixtures=[]
+ for raw in payload['events']:
+  if not raw.get('date') or not raw.get('id'):continue
+  match=re.search(r'(?:^|~)l:(\d+)(?:~|$)',raw.get('uid',''))
+  league_id=match.group(1) if match else ''
+  slug,name=catalog.get(league_id,('',f'ESPN competition {league_id}' if league_id else 'Soccer competition'))
+  sport={'eng.1':'EPL','usa.1':'MLS'}.get(slug,'SOC-'+(league_id or 'OTHER'))
+  fixture=event(raw,sport,f'https://www.espn.com/soccer/match/_/gameId/{raw["id"]}')
+  if not fixture:continue
+  fixture={k:fixture[k] for k in ('id','espn_id','sport','event','start','day','home','away','state','status','source_url')}
+  fixture['competition']=name
+  for side in ('home','away'):
+   fixture[side]={k:fixture[side][k] for k in ('name','score')}
+  fixtures.append(fixture)
+ return fixtures
+
+def collect_soccer_fixtures(cache):
+ catalog=json.loads((ROOT/'soccer_competitions.json').read_text())
+ days=[(TODAY+dt.timedelta(days=offset)).isoformat() for offset in range(-1,9)]
+ saved={day:rows for day,rows in cache.get('soccer_scoreboards',{}).items() if day in days}
+ updates=dict(parallel([(day,soccer_scoreboard,(day,catalog)) for day in days]))
+ saved.update(updates)
+ cache['soccer_scoreboards']=saved
+ unique={g['espn_id']:g for day in days for g in saved.get(day,[]) if days[1]<=g['day']<=days[-2]}
+ return sorted(unique.values(),key=lambda g:(g['start'],g['id'])),[day for day in days if day not in updates]
 def schedule(sport,team):return fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]}/teams/{team}/schedule')
 def summary(e):return fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[e["sport"]]}/summary?event={e["espn_id"]}')
 def verified_soccer_half(competition):
@@ -795,6 +824,7 @@ def main():
   for off in offsets:jobs.append((f'{sport}:{off}',scoreboard,(sport,(TODAY+dt.timedelta(days=off)).isoformat())))
  for key,gs in parallel(jobs):
   for e in gs:events[e['id']]=e
+ soccer_fixtures,soccer_failed_days=collect_soccer_fixtures(cache)
  # Revisit pending forecasts older than yesterday once per run by date/sport.
  pending={(r['sport'],iso(r.get('start')).date().isoformat()) for r in history if r.get('outcome') is None and iso(r.get('start'))<NOW-dt.timedelta(days=1) and r['sport'] in SPORTS}
  for _,gs in parallel([(f'pending:{s}:{d}',scoreboard,(s,d)) for s,d in pending]):
@@ -942,6 +972,8 @@ def main():
   hi=.5 if lo==0 else lo+.1;rs=[r for r in settled if lo<=r['probability']<hi];bins.append({'from':lo,'to':round(hi,2),'n':len(rs),'predicted':mean([r['probability'] for r in rs],None),'actual':mean([r['outcome'] for r in rs],None)})
  report={'ai_selections':ai_selections,'ai_record':ai_summary,'ai_learning':learning,'ai_recent_results':[{k:r.get(k) for k in ('event','sport','selection','market','side','line','probability','projection','actual_value','outcome','ai_selected_at','graded_at','flags')} for r in ai_ledger if r.get('outcome') is not None][-200:],'engine_monitoring':([r for r in actuarial.monitoring(history,BASE_MODEL) if r['sport'] not in football_weather.SPORTS]+actuarial.monitoring(history,MODEL)),'engine_status':{'version':actuarial.VERSION,'full_hierarchical_bayes':False,'full_game_simulation':False,'portfolio_optimizer':'Disabled: forecasts and joint returns not validated','coverage':'Player props with sufficient box-score data; game markets retain legacy scoring model; golf has no automatic model','method_reference':'https://mc-stan.org/docs/stan-users-guide/sampling-from-the-posterior-predictive-distribution.html'},'player_logs':PLAYER_LOGS,'version':MODEL,'generated_at':NOW.isoformat(),'day':TODAY.isoformat(),'refresh_minutes':15,'recommendations':rows,'games':future,'injuries':injuries,'metrics':{'tracked_predictions':len(history),'settled_predictions':len(settled),'won':sum(r['outcome'] for r in settled),'brier_score':round(brier,4) if brier is not None else None,'independent_groups':len(groups),'priced_settled':len(priced),'realized_roi_pct':round(100*sum(r['profit_units'] for r in priced)/len(priced),2) if priced else None},'calibration_bins':bins,'coverage':list(SPORTS),'source':'ESPN public scoreboards / boxscores / injury reports; DraftKings game odds where supplied by ESPN','errors':ERRORS,'backfill_remaining':max(0,len(needed)-len(target)),'limitations':['Player-prop prices are not provided by the free game feed. Suggested lines are model thresholds, not sportsbook offers.','Player props use deterministic opportunity/workload scenario models; game markets retain the legacy normal model. Probabilities are not validated.','Injury status and teammate absences are flags; confirmed rotations, player usage redistribution and position-specific defense are not modeled.','No automatic golf prediction or odds feed; exact markets can be imported locally.','Missing player participation remains pending for review, never automatically graded as a loss.']}
  report['calibration_tracking']=ai_record.track_calibration(ai_ledger)
+ report['soccer_fixtures']=soccer_fixtures
+ report['soccer_failed_days']=soccer_failed_days
  report['next_gen_audit']=nextgen.audit(TODAY,box,cache)
  write('cache.json',cache)
  report['td_candidates']={e['id']:anytime_touchdowns(events,e,prediction_box,injuries,first_scores) for e in future if e['sport'] in ('NFL','NCAAF')}

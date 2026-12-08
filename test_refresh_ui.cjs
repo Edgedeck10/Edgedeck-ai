@@ -24,3 +24,21 @@ assert.equal(lines.preferredGameOption(options).id,sevenHalf.id);
 lines.buydownQuotes.set(sevenHalf.id,-800);
 assert.notEqual(lines.preferredGameOption(options).id,sevenHalf.id);
 console.log('Spread pushes, total direction, football yardage and quote ranking verified');
+
+const soccerInputs={sport:{value:''},day:{value:''},search:{value:''}};
+const fixtures=[
+ {id:'SOC-775:1',espn_id:'1',sport:'SOC-775',event:'Cup match',day:'2026-12-08',state:'in'},
+ {id:'EPL:2',espn_id:'2',sport:'EPL',event:'League match',day:'2026-12-08',competition:'English Premier League'},
+ {id:'SOC-775:3',espn_id:'3',sport:'SOC-775',event:'Tomorrow cup match',day:'2026-12-09'}
+];
+const schedule={report:{day:'2026-12-08',soccer_fixtures:fixtures,games:[fixtures[1]]},$:id=>soccerInputs[id],active:()=>true};
+vm.createContext(schedule);
+vm.runInContext(src.slice(src.indexOf('const SPORT_GROUPS'),src.indexOf('function selectSportGroup')),schedule);
+vm.runInContext(src.slice(src.indexOf('function browseGames('),src.indexOf('function renderGameIndex(')),schedule);
+vm.runInContext("selectedSportGroup='soccer'",schedule);
+assert.deepEqual(Array.from(schedule.browseGames(),g=>g.id),['EPL:2','SOC-775:1']);
+soccerInputs.sport.value='SOC-775';
+assert.equal(schedule.browseGames()[0].fixtureOnly,true);
+soccerInputs.day.value='2026-12-09';
+assert.deepEqual(Array.from(schedule.browseGames(),g=>g.id),['SOC-775:3']);
+console.log('Soccer league/date filters, live fixtures and modeled match deduplication verified');
