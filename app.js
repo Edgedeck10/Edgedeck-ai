@@ -310,22 +310,84 @@ function soccerPropLeaders(){
  }).join('')}</section>`;
 }
 function renderGameIndex(){const node=$('gamePickBoard');if(!node)return;const opened=[...node.querySelectorAll('[data-game-picks][open]')].map(x=>({id:x.dataset.gamePicks,stake:x.querySelector('[data-game-stake]')?.value||'10'}));const games=(report.games||[]).filter(g=>active(g)&&matchesSport(g)&&(!$('day').value||g.day===$('day').value));node.innerHTML=soccerPropLeaders()+`<h3>Game picks &amp; alternate lines</h3><p class="small">${esc((selectedSportGroup==='golf'?report.unsupported_coverage||[]:[]).join(' '))}</p>`+ (games.length?games.map(g=>gamePickSection(g)).join(''):'<p class="small">No upcoming games in this sport/date selection.</p>');for(const x of node.querySelectorAll('[data-game-picks]')){const previous=opened.find(o=>o.id===x.dataset.gamePicks);if(previous){x.querySelector('[data-game-picks-body]').innerHTML=gamePicksBody(previous.id);x.open=true;x.querySelector('[data-game-stake]').value=previous.stake;updateGameReview(x)}}}
+function gameLineModel(r,line){
+ const spread=r.market==='Spread',under=r.side==='Under';
+ const cutoff=spread?-line:line;
+ const win=y=>spread?y>-line:under?y<line:y>line;
+ const originalCutoff=spread?-r.line:r.line;
+ const normalWin=x=>under?normalCdf(Math.ceil(x)-.5,r.projection,r.sd):1-normalCdf(Math.floor(x)+.5,r.projection,r.sd);
+ const evidence=report.game_evidence?.[r.event_id]??r.projection_evidence;
+ const games=Object.values(Object.fromEntries([
+  ...(evidence?.home?.source_games||[]),...(evidence?.away?.source_games||[]),
+  ...(r.context?.source_games||[]),...(r.context?.home?.source_games||[]),...(r.context?.away?.source_games||[])
+ ].filter(g=>g.event_id&&Number.isFinite(g.home_score)&&Number.isFinite(g.away_score)).map(g=>[g.event_id,g])));
+ const scores=games.filter(g=>!spread||g.home_id===r.team_id||g.away_id===r.team_id).map(g=>
+  spread?(g.home_score-g.away_score)*(g.home_id===r.team_id?1:-1):g.home_score+g.away_score);
+ const blend=scores.length/(scores.length+40);
+ const gained=scores.filter(y=>win(y)&&!(under?y<originalCutoff:y>originalCutoff)).length;
+ const normalGain=normalWin(cutoff)-normalWin(originalCutoff);
+ const push=Number.isInteger(cutoff)?(1-blend)*(normalCdf(cutoff+.5,r.projection,r.sd)-normalCdf(cutoff-.5,r.projection,r.sd))+blend*scores.filter(y=>y===cutoff).length/(scores.length||1):0;
+ const probability=Math.min(1-push,Math.max(0,r.probability+(1-blend)*normalGain+blend*gained/(scores.length||1)));
+ const resolved=probability/(1-push);
+ return {probability,push,price:resolved>0&&resolved<1?fair(resolved):null,
+  evidence:scores.length?gained+' of '+scores.length+' recent matchup-team results would have switched to a win.':null};
+}
 function gameOptions(r){
- const options=[{id:r.id,line:r.line,side:r.side,probability:r.probability,price:r.odds??r.fair_odds,actual:r.odds!=null,row:r}];
- if(r.player_id&&r.side==='Over')for(const a of alternateLadder(r,sportsbookAnchors[anchorKey(r)]).filter(a=>a.line<r.line))options.push({...a,id:r.id+'|game-alt|'+a.line,side:'Over',actual:false,row:r});
+ const gameMarket=!r.player_id&&['Spread','Total'].includes(r.market)&&!r.soccer_half_lean&&Number.isFinite(r.line)&&Number.isFinite(r.sd)&&Number.isFinite(r.projection);
+ const options=[{id:r.id,line:r.line,side:r.side,probability:r.probability,price:r.odds??r.fair_odds,fair:r.fair_odds,actual:r.odds!=null,row:r,push:gameMarket?gameLineModel(r,r.line).push:enginePrice(r,r.line,r.side,null)?.push_probability??0}];
+ if(r.player_id&&r.side==='Over'){
+  const yardage=r.market.endsWith(' yards');
+  const ladder=yardage?[5,10].map(step=>Math.max(.5,r.line-step)):alternateLadder(r,sportsbookAnchors[anchorKey(r)]).map(a=>a.line);
+  for(const line of [...new Set(ladder)].filter(line=>line<r.line)){
+   const estimate=enginePrice(r,line,r.side,null);
+   const probability=estimate?.probability??(Number.isFinite(r.projection)&&Number.isFinite(r.sd)?1-normalCdf(line,r.projection,r.sd):null);
+   if(probability>0&&probability<1)options.push({id:r.id+'|game-alt|'+line,line,side:r.side,probability,price:estimate?.fair_odds??fair(probability),push:estimate?.push_probability??0,actual:false,row:r});
+  }
+ }
+ if(gameMarket){
+  const direction=r.side==='Over'?-1:1,steps=['NFL','NCAAF'].includes(r.sport)?6:4;
+  for(let i=1;i<=steps;i++){
+   const line=r.line+direction*i*.5;
+   if(r.market==='Total'&&line<.5)break;
+   const model=gameLineModel(r,line);
+   if(model.price!=null)options.push({...model,id:r.id+'|game-alt|'+line,line,side:r.side,actual:false,row:r});
+  }
+ }
  return options;
 }
-function chosenGameOption(r){const os=gameOptions(r);return os.find(o=>o.id===gameOptionChoices.get(r.id))||os[0]}
+function preferredGameOption(options){
+ const [main,...alts]=options,mainQuote=buydownQuotes.get(main.id)??(main.actual?main.price:null);
+ const original=mainQuote==null?null:buydownReturn(main,mainQuote);
+ const fairMain=main.fair??fair(main.probability);
+ const ranked=alts.flatMap(o=>{
+  const gain=o.probability-main.probability,quote=buydownQuotes.get(o.id);
+  if(gain<.02)return [];
+  if(quote!=null){
+   const ev=buydownReturn(o,quote);
+   return ev>=Math.max(0,(original??0)*.8)?[{o,score:gain,quoted:true}]:[];
+  }
+  const payout=decimal(o.price),baseline=decimal(fairMain);
+  return payout>=baseline*.75?[{o,score:gain/Math.max(.02,1-payout/baseline),quoted:false}]:[];
+ }).sort((a,b)=>Number(b.quoted)-Number(a.quoted)||b.score-a.score);
+ return ranked[0]?.o??main;
+}
+function optionLabel(o){return label({...o.row,line:o.line,side:o.side})}
+function chosenGameOption(r){const os=gameOptions(r);return os.find(o=>o.id===gameOptionChoices.get(r.id))||preferredGameOption(os)}
+function featuredGameLine(r,o){
+ const quote=buydownQuotes.get(o.id),price=quote??o.price;
+ const original=o.id!==r.id?'<p class="small">Original AI pick · '+esc(label(r))+' · '+pct(r.probability)+' hit · '+odd(r.odds??r.fair_odds)+(r.odds==null?' model fair odds':' observed odds')+'</p>':'';
+ return '<div class="callout"><strong>'+esc(o.id===r.id?'AI selected line':'Adjusted line')+' · '+esc(optionLabel(o))+'</strong><p><b>'+pct(o.probability)+' estimated hit chance · '+odd(price)+'</b> <small>'+(quote!=null?'entered odds':o.actual?'observed odds':'model fair odds')+'</small></p>'+(o.evidence?'<p class="small">'+esc(o.evidence)+'</p>':'')+'</div>'+original;
+}
 function gamePicksBody(id){
  const picks=gameTopPicks(id),chosen=gameSelections.get(id)||new Set();
- return `<p class="small">${picks.some(r=>['NFL','NCAAF'].includes(r.sport))?'Current football picks refresh with the kickoff forecast. The record grades the original published selections.':'First-published picks are frozen for an auditable record.'} ${picks.some(r=>r.soccer_half_lean)?'The first-half soccer lean is ranked by model probability and has no verified sportsbook price. ':''}Ranked research: positive estimated return at observed prices first, then player props, available history and model probability. Up to 10 supported picks, with no minimum count. Priced picks require positive estimated return; unpriced overs require a supported directional projection and remain research. One pick per player. Current main-line price range −200 to +200; alternates may cost more. Unpriced picks are not verified sportsbook value.</p>${picks.length<10?`<p class="small">${picks.length} eligible picks available; ${esc(report.game_coverage?.[id]?.status||'no filler selections added')}.</p>`:''}${picks.map((r,i)=>{const option=chosenGameOption(r);return `<article class="game-pick"><label><input type="checkbox" data-game-select="${esc(r.id)}" ${chosen.has(r.id)?'checked':''}> <b>${i+1}. ${esc(r.selection)} · ${esc(label(r))}</b></label><p class="small">${esc((report.injuries||[]).filter(i=>i.event_id===r.event_id&&i.player_id===r.player_id).map(i=>'Current injury report: '+i.status+'. Snapshot remains in the audit record; confirm availability.').join(' '))}</p><p class="small">${r.ai_selected_at?'AI snapshot: '+esc(date(r.ai_selected_at)):''}</p><p>Projection <b>${fmt(r.projection)}</b> · ${r.sample||0} sampled games · ${pct(r.probability)} model win estimate</p><p class="small">${esc(r.reasoning||'See calculation evidence below.')}</p><label>Choose main / alternate line<select data-game-option="${esc(r.id)}">${gameOptions(r).map(o=>`<option value="${esc(o.id)}" ${option.id===o.id?'selected':''}>${esc(o.side)} ${o.line==null?'':fmt(o.line)} · ${odd(o.price)} ${o.actual?'observed':'estimated fair'} · ${pct(o.probability)}</option>`).join('')}</select></label><p class="small">${r.odds==null?'Enter an actual sportsbook price in Analyze line to assess expected return.':`Main-line observed-price estimated return ${fmt(r.expected_roi_pct)}%; alternate prices remain model estimates.`}</p>${buydownPanel(r)}${projectionPanel(r)}${evidencePanel(r)}<div data-pick-log>${lastTenLog({...r,line:option.line,side:option.side})}</div><button class="white" data-game-analyze="${esc(r.id)}">Analyze selected line</button></article>`}).join('')}<div class="game-basket"><label>Stake per straight bet ($)<input data-game-stake type="number" min="0" step="1" value="10"></label><div data-straight-review>${gameStraightReview(id,10)}</div><div class="actions"><button class="white" data-game-straights>Review straight bets</button><button class="gold" data-game-parlay>Build parlay from selected picks</button></div><p class="small">Research only; no bets are placed or transferred. Same-game joint probability and sportsbook parlay price are unavailable. Estimated fair prices are not offers.</p></div>`;
+ return `<p class="small">${picks.some(r=>['NFL','NCAAF'].includes(r.sport))?'Current football picks refresh with the kickoff forecast. The record grades the original published selections.':'First-published picks are frozen for an auditable record.'} ${picks.some(r=>r.soccer_half_lean)?'The first-half soccer lean is ranked by model probability and has no verified sportsbook price. ':''}Ranked research: positive estimated return at observed prices first, then player props, available history and model probability. Up to 10 supported picks, with no minimum count. Priced picks require positive estimated return; unpriced overs require a supported directional projection and remain research. One pick per player. Current main-line price range −200 to +200; alternates may cost more. Unpriced picks are not verified sportsbook value.</p>${picks.length<10?`<p class="small">${picks.length} eligible picks available; ${esc(report.game_coverage?.[id]?.status||'no filler selections added')}.</p>`:''}${picks.map((r,i)=>{const option=chosenGameOption(r);return `<article class="game-pick"><label><input type="checkbox" data-game-select="${esc(r.id)}" ${chosen.has(r.id)?'checked':''}> <b>${i+1}. ${esc(r.selection)}</b></label><div data-featured-line>${featuredGameLine(r,option)}</div><p class="small">${esc((report.injuries||[]).filter(i=>i.event_id===r.event_id&&i.player_id===r.player_id).map(i=>'Current injury report: '+i.status+'. Snapshot remains in the audit record; confirm availability.').join(' '))}</p><p class="small">${r.ai_selected_at?'AI snapshot: '+esc(date(r.ai_selected_at)):''}</p><p>Projection <b>${fmt(r.projection)}</b> · ${r.sample||0} sampled games</p><p class="small">${esc(r.reasoning||'See calculation evidence below.')}</p><label>Choose main / alternate line<select data-game-option="${esc(r.id)}">${gameOptions(r).map(o=>`<option value="${esc(o.id)}" ${option.id===o.id?'selected':''}>${esc(optionLabel(o))} · ${odd(buydownQuotes.get(o.id)??o.price)} ${buydownQuotes.has(o.id)?'entered':o.actual?'observed':'model fair'} · ${pct(o.probability)}</option>`).join('')}</select></label><p class="small">${r.odds==null?'Enter an actual sportsbook price in Analyze line to assess expected return.':`Main-line observed-price estimated return ${fmt(r.expected_roi_pct)}%; alternate prices remain model estimates.`}</p>${buydownPanel(r)}${projectionPanel(r)}${evidencePanel(r)}<div data-pick-log>${lastTenLog({...r,line:option.line,side:option.side})}</div><button class="white" data-game-analyze="${esc(r.id)}">Analyze selected line</button></article>`}).join('')}<div class="game-basket"><label>Stake per straight bet ($)<input data-game-stake type="number" min="0" step="1" value="10"></label><div data-straight-review>${gameStraightReview(id,10)}</div><div class="actions"><button class="white" data-game-straights>Review straight bets</button><button class="gold" data-game-parlay>Build parlay from selected picks</button></div><p class="small">Research only; no bets are placed or transferred. Same-game joint probability and sportsbook parlay price are unavailable. Estimated fair prices are not offers.</p></div>`;
 }
 function gameStraightReview(id,stake){const chosen=gameSelections.get(id)||new Set(),rows=gameTopPicks(id).filter(r=>chosen.has(r.id));if(!rows.length)return '<p>Select the picks you want above.</p>';return `<p><b>${rows.length} straight bets · total stake $${fmt(rows.length*stake)}</b></p>`+rows.map(r=>{const o=chosenGameOption(r),quote=buydownQuotes.get(o.id),price=quote??o.price,d=Number.isFinite(price)?decimal(price):null;return `<p>${esc(r.selection)} · ${esc(o.side)} ${o.line==null?'':fmt(o.line)}: ${d?`$${(stake*(d-1)).toFixed(2)} profit / $${(stake*d).toFixed(2)} total return if won`:'Unpriced'}. <small>${quote!=null?'Calculated at your entered quote.':o.actual?'Observed price; verify availability.':'Illustrative at model fair odds; not an offered payout.'}</small></p>`}).join('')}
 function updateGameReview(host){const stake=Number(host.querySelector('[data-game-stake]').value);host.querySelector('[data-straight-review]').innerHTML=gameStraightReview(host.dataset.gamePicks,Number.isFinite(stake)&&stake>=0?stake:0)}
 document.addEventListener('toggle',async e=>{const host=e.target;if(!host.matches?.('[data-game-picks]')||!host.open)return;const target=host.querySelector('[data-game-picks-body]');if(target.dataset.ready)return;target.textContent='Loading picks and analysis…';try{await ensureDetails(host.dataset.gamePicks);if(host.isConnected){target.innerHTML=gamePicksBody(host.dataset.gamePicks);target.dataset.ready='true'}}catch(error){target.textContent='Unable to load analysis. Close and reopen to retry.'}},true);
-document.addEventListener('change',e=>{const host=e.target.closest('[data-game-picks]');if(!host)return;const id=host.dataset.gamePicks;if(e.target.matches('[data-game-select]')){const set=gameSelections.get(id)||new Set();if(e.target.checked)set.add(e.target.dataset.gameSelect);else set.delete(e.target.dataset.gameSelect);gameSelections.set(id,set)}if(e.target.matches('[data-game-option]')){gameOptionChoices.set(e.target.dataset.gameOption,e.target.value);const r=gameTopPicks(id).find(r=>r.id===e.target.dataset.gameOption);if(r){const o=chosenGameOption(r);e.target.closest('.game-pick').querySelector('[data-pick-log]').innerHTML=lastTenLog({...r,line:o.line,side:o.side})}}updateGameReview(host)});
+document.addEventListener('change',e=>{const host=e.target.closest('[data-game-picks]');if(!host)return;const id=host.dataset.gamePicks;if(e.target.matches('[data-game-select]')){const set=gameSelections.get(id)||new Set();if(e.target.checked)set.add(e.target.dataset.gameSelect);else set.delete(e.target.dataset.gameSelect);gameSelections.set(id,set)}if(e.target.matches('[data-game-option]')){gameOptionChoices.set(e.target.dataset.gameOption,e.target.value);const r=gameTopPicks(id).find(r=>r.id===e.target.dataset.gameOption);if(r){const o=chosenGameOption(r);e.target.closest('.game-pick').querySelector('[data-featured-line]').innerHTML=featuredGameLine(r,o);e.target.closest('.game-pick').querySelector('[data-pick-log]').innerHTML=lastTenLog({...r,line:o.line,side:o.side})}}updateGameReview(host)});
 document.addEventListener('input',e=>{if(e.target.matches('[data-game-stake]'))updateGameReview(e.target.closest('[data-game-picks]'))});
-function materializeGameOption(r){const o=chosenGameOption(r);const quote=buydownQuotes.get(o.id);if(o.id===r.id&&quote==null)return r;const ticketId=quote==null?o.id:o.id+'|quote|'+quote;let found=all().find(x=>x.id===ticketId);if(found)return found;const priced=enginePrice(r,o.line,o.side,null);found=enrich({...r,...priced,id:ticketId,line:o.line,side:o.side,probability:o.probability,fair_odds:priced?.fair_odds??r.fair_odds,odds:quote??null,bookmaker:quote==null?null:'User-entered sportsbook',price_kind:quote==null?'Estimated fair price':'User-entered quote',origin:'game-research',gradeable:false,selection_status:'Unpriced alternate research'});personal.push(found);return found}
+function materializeGameOption(r){const o=chosenGameOption(r);const quote=buydownQuotes.get(o.id);if(o.id===r.id&&quote==null)return r;const ticketId=quote==null?o.id:o.id+'|quote|'+quote;let found=all().find(x=>x.id===ticketId);if(found)return found;const priced=enginePrice(r,o.line,o.side,null);found=enrich({...r,...priced,id:ticketId,line:o.line,side:o.side,probability:o.probability,fair_odds:priced?.fair_odds??o.price,push_probability:o.push,odds:quote??null,bookmaker:quote==null?null:'User-entered sportsbook',price_kind:quote==null?'Estimated fair price':'User-entered quote',origin:'game-research',gradeable:false,selection_status:'Unpriced alternate research'});personal.push(found);return found}
 document.addEventListener('click',e=>{const button=e.target.closest('[data-game-parlay],[data-game-straights],[data-game-analyze]');if(!button)return;const host=button.closest('[data-game-picks]'),id=host.dataset.gamePicks;if(button.matches('[data-game-straights]')){updateGameReview(host);host.querySelector('[data-straight-review]').scrollIntoView({block:'center',behavior:'smooth'});return}if(button.matches('[data-game-analyze]')){const r=gameTopPicks(id).find(r=>r.id===button.dataset.gameAnalyze);if(r)openLab(materializeGameOption(r).id);return}const chosen=gameSelections.get(id)||new Set(),rows=gameTopPicks(id).filter(r=>chosen.has(r.id));if(!rows.length){toast('Select at least one pick.');return}selected=rows.map(r=>materializeGameOption(r).id);go('parlay')});
 
 function ticketPayoutForm(rows){return `<div><h4>Ticket payout calculator</h4><label>Sportsbook ticket odds (American)<input data-ticket-odds type="number" placeholder="Enter actual parlay quote, e.g. +350"></label><label>Ticket stake ($)<input data-ticket-stake type="number" min="0" value="10"></label><div data-ticket-payout>Enter a ticket quote. Same-game odds cannot be inferred by multiplying leg prices.</div></div>`}
@@ -389,15 +451,15 @@ function lastTenLog(r){
 
 const buydownQuotes=new Map();
 function buydownReturn(option,quote){
- const push=enginePrice(option.row,option.line,option.side,null)?.push_probability??0;
+ const push=option.push??0;
  return option.probability*decimal(quote)+push-1;
 }
 function buydownPanel(r){
  const options=gameOptions(r);
  if(options.length<2)return '';
- return `<details class="view-guide" data-buydown="${esc(r.id)}"><summary>Compare lower lines</summary>
- <p class="small">Enter current sportsbook odds for each exact line. The comparison favors a gain of at least 5 percentage points while retaining at least 80% of the main line's expected return. The main line needs at least 5% expected return.</p>
- ${options.map((o,i)=>`<label>${i?'Lower line':'Main line'} · Over ${fmt(o.line)} · ${pct(o.probability)}<input data-buydown-quote="${esc(o.id)}" type="number" step="1" placeholder="American odds" value="${esc(buydownQuotes.get(o.id)??'')}"></label>`).join('')}
+ return `<details class="view-guide" data-buydown="${esc(r.id)}"><summary>Compare sportsbook prices</summary>
+ <p class="small">Enter current sportsbook odds for each exact line. A quoted alternate needs a higher estimated hit chance and positive estimated return. It should retain most of any positive expected return at the original price.</p>
+ ${options.map((o,i)=>`<label>${i?'Alternate':'Original'} · ${esc(optionLabel(o))} · ${pct(o.probability)}<input data-buydown-quote="${esc(o.id)}" type="number" step="1" placeholder="American odds" value="${esc(buydownQuotes.get(o.id)??'')}"></label>`).join('')}
  <button type="button" class="white" data-buydown-compare>Compare prices</button><div data-buydown-result aria-live="polite"></div></details>`;
 }
 document.addEventListener('click',e=>{
@@ -420,31 +482,29 @@ document.addEventListener('click',e=>{
  const comparisons=alternates.map(o=>{
   const quote=buydownQuotes.get(o.id),gain=o.probability-main.probability;
   const ev=quote==null?null:buydownReturn(o,quote);
-  const eligible=original!=null&&original>=.05-1e-9&&gain>=.05-1e-9&&ev!=null&&ev>=original*.8-1e-9;
-  return {o,gain,ev,eligible};
+  return {o,gain,ev};
  });
- const best=comparisons.filter(x=>x.eligible).sort((a,b)=>b.gain-a.gain||b.ev-a.ev)[0];
- result.innerHTML=`<p>${original==null?'Enter main-line odds to compare expected returns.':`Main-line estimated return ${pct(original)}.`} ${best?`Selected Over ${fmt(best.o.line)} for this ticket.`:'No lower line qualified at the supplied prices.'}</p>`+
- comparisons.map(({o,gain,ev})=>`<p>Over ${fmt(o.line)} · ${gain>=0?'+':''}${fmt(gain*100)} pp · ${ev==null?'estimated break-even '+odd(o.price):'estimated return '+pct(ev)}</p>`).join('');
- if(best){
-  result.insertAdjacentText('beforeend',saveLinePair(r,main,mainQuote,best.o,buydownQuotes.get(best.o.id)));
-  const select=panel.closest('.game-pick').querySelector('[data-game-option]');
-  select.value=best.o.id;
-  select.dispatchEvent(new Event('change',{bubbles:true}));
- }
+ const preferred=preferredGameOption([main,...alternates]);
+ const best=comparisons.find(x=>x.o.id===preferred.id&&x.ev!=null);
+ result.innerHTML=`<p>${original==null?'Original price unavailable.':`Original estimated return ${pct(original)}.`} ${best?`Preferred at entered odds: ${esc(optionLabel(best.o))}.`:'No quoted alternate qualified.'}</p>`+
+ comparisons.map(({o,gain,ev})=>`<p>${esc(optionLabel(o))} · ${gain>=0?'+':''}${fmt(gain*100)} pp · ${ev==null?'model fair odds '+odd(o.price):'estimated return '+pct(ev)}</p>`).join('');
+ if(best&&mainQuote!=null)result.insertAdjacentText('beforeend',saveLinePair(r,main,mainQuote,best.o,buydownQuotes.get(best.o.id)));
+ const select=panel.closest('.game-pick').querySelector('[data-game-option]');
+ select.value=preferred.id;
+ select.dispatchEvent(new Event('change',{bubbles:true}));
 });
 
 const linePairKey='edgedeck-line-pairs-v1';
 function readLinePairs(){
  try{const rows=JSON.parse(localStorage.getItem(linePairKey)||'[]');return Array.isArray(rows)?rows:[]}catch{return []}
 }
-function linePairId(r){return JSON.stringify([r.event_id,r.player_id,r.market])}
+function linePairId(r){return JSON.stringify(['Spread','Total'].includes(r.market)?[r.event_id,null,r.market,r.side]:[r.event_id,r.player_id,r.market])}
 function saveLinePair(r,main,mainQuote,alt,altQuote){
  if(!Number.isFinite(Date.parse(r.start))||Date.parse(r.start)<=Date.now())return ' Pregame tracking has closed.';
  const rows=readLinePairs(),id=linePairId(r);
  if(rows.some(x=>x.id===id))return ' First qualifying comparison already tracked on this device.';
  const snapshot=(o,odds)=>({line:o.line,odds,probability:o.probability});
- rows.push({id,enteredAt:new Date().toISOString(),main:snapshot(main,mainQuote),alt:snapshot(alt,altQuote)});
+ rows.push({id,market:r.market,side:r.side,enteredAt:new Date().toISOString(),main:snapshot(main,mainQuote),alt:snapshot(alt,altQuote)});
  try{localStorage.setItem(linePairKey,JSON.stringify(rows));return ' Pregame comparison saved on this device.'}catch{return ' Device storage was unavailable.'}
 }
 function trendPanel(trends){
@@ -456,14 +516,15 @@ function trendPanel(trends){
   for(const p of paired){
    const {line,odds}=p[side],actual=actuals.get(p.id);
    oddsSum+=decimal(odds);
-   if(actual>line){wins++;profit+=decimal(odds)-1}
-   if(actual<line){losses++;profit--}
+   const margin=p.market==='Spread'?actual+line:p.side==='Under'?line-actual:actual-line;
+   if(margin>0){wins++;profit+=decimal(odds)-1}
+   if(margin<0){losses++;profit--}
   }
-  return [side==='main'?'Main':'Lower',wins+'–'+losses+'–'+(paired.length-wins-losses),wins+losses?pct(wins/(wins+losses)):'—',paired.length?(oddsSum/paired.length).toFixed(2):'—',paired.length?pct(profit/paired.length):'—'];
+  return [side==='main'?'Original':'Adjusted',wins+'–'+losses+'–'+(paired.length-wins-losses),wins+losses?pct(wins/(wins+losses)):'—',paired.length?(oddsSum/paired.length).toFixed(2):'—',paired.length?pct(profit/paired.length):'—'];
  });
  const table=(headers,rows)=>'<div style="overflow-x:auto"><table><thead><tr>'+headers.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
  return '<details><summary>Performance by rank, sport and odds</summary><p class="small">ROI uses settled picks with recorded prices at one unit each. Average odds are decimal.</p>'+
  table(['Sport','Group','W–L–P','Win %','Priced','Avg odds','ROI'],trends.map(r=>[r.sport,r.band,r.wins+'–'+r.losses+'–'+r.pushes,pct(r.hit_rate),r.priced_settled,r.average_decimal_odds?.toFixed(2)??'—',r.roi_pct==null?'—':fmt(r.roi_pct)+'%']))+'</details>'+
- '<details><summary>Main vs. lower line results</summary><p class="small">Compare prices saves the first qualifying pair before game start on this device. Both lines use the same final stat and their recorded quotes. '+paired.length+' graded · '+(pairs.length-paired.length)+' awaiting final stats.</p>'+
+ '<details><summary>Original vs. adjusted line results</summary><p class="small">Compare prices saves the first qualifying pair before game start on this device. Both lines use the same final stat and their recorded quotes. '+paired.length+' graded · '+(pairs.length-paired.length)+' awaiting final stats.</p>'+
  table(['Line','W–L–P','Win %','Avg odds','ROI'],sides)+'</details>';
 }

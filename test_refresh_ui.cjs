@@ -3,3 +3,24 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');let src=fs.read
 
 let coverageCalls=0;const view={document:{querySelectorAll:()=>[],querySelector:()=>({scrollIntoView(){}})},renderHealth(){},renderEngineHealth(){},renderCoverageStatus(){coverageCalls++}};
 vm.createContext(view);vm.runInContext(src.slice(src.indexOf('function go('),src.indexOf("document.querySelectorAll('[data-nav]')")),view);view.go('data');assert.equal(coverageCalls,1);console.log('Coverage remains visible after opening Data & model');
+
+const lines={report:{game_evidence:{}},buydownQuotes:new Map(),enginePrice:()=>null,fair:p=>p>=.5?-Math.round(100*p/(1-p)):Math.round(100*(1-p)/p),decimal:o=>o<0?1-100/o:1+o/100};
+vm.createContext(lines);
+vm.runInContext(src.slice(src.indexOf('function erf('),src.indexOf('function normalCdf(')),lines);
+vm.runInContext(src.match(/^function normalCdf.*$/m)[0],lines);
+vm.runInContext(src.slice(src.indexOf('function gameLineModel('),src.indexOf('function optionLabel(')),lines);
+vm.runInContext(src.slice(src.indexOf('function buydownReturn('),src.indexOf('function buydownPanel(')),lines);
+const spread={id:'s',sport:'NFL',market:'Spread',side:'away',line:5,projection:-4,sd:12,probability:.53,fair_odds:-113,odds:-110};
+const options=lines.gameOptions(spread),seven=options.find(x=>x.line===7),sevenHalf=options.find(x=>x.line===7.5);
+assert(seven.push>0);
+assert.equal(sevenHalf.push,0);
+assert(sevenHalf.probability>seven.probability);
+assert.equal(lines.gameOptions({...spread,market:'Total',side:'Under',line:40})[1].line,40.5);
+assert.equal(lines.gameOptions({...spread,market:'Total',side:'Over',line:40})[1].line,39.5);
+const yards=lines.gameOptions({...spread,player_id:'p',market:'Receiving yards',side:'Over',line:109.5,projection:110,sd:24});
+assert.deepEqual(Array.from(yards,x=>x.line),[109.5,104.5,99.5]);
+lines.buydownQuotes.set(sevenHalf.id,-110);
+assert.equal(lines.preferredGameOption(options).id,sevenHalf.id);
+lines.buydownQuotes.set(sevenHalf.id,-800);
+assert.notEqual(lines.preferredGameOption(options).id,sevenHalf.id);
+console.log('Spread pushes, total direction, football yardage and quote ranking verified');
