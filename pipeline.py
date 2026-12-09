@@ -16,6 +16,7 @@ ROOT=pathlib.Path(__file__).parent; DATA=ROOT/'data'/'classic'; DATA.mkdir(paren
 NOW=dt.datetime.now(dt.timezone.utc); TODAY=NOW.astimezone(ZoneInfo('America/Indiana/Indianapolis')).date()
 SPORTS={'NBA':'basketball/nba','NFL':'football/nfl','NHL':'hockey/nhl','MLB':'baseball/mlb','NCAAF':'football/college-football','NCAAB':'basketball/mens-college-basketball','WNBA':'basketball/wnba','EPL':'soccer/eng.1','MLS':'soccer/usa.1'}
 SOCCER_SPORTS={'EPL','MLS'}
+GOLF_TOURS={'PGA':'pga','LPGA':'lpga','DPWT':'eur','LIV':'liv','KORN':'ntw','CHAMPIONS':'champions-tour'}
 SOCCER_HALF='1st half goals'
 DEFAULTS={'NBA':(112,15),'NCAAB':(74,12),'WNBA':(81,12),'NFL':(23,10),'NCAAF':(28,15),'MLB':(4.5,3),'NHL':(3,1.8),'EPL':(1.4,1.3),'MLS':(1.5,1.4)}
 BASE_MODEL='opportunity-4.2.0'
@@ -78,6 +79,32 @@ def scoreboard(sport,day):
  d=fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]}/scoreboard?dates={day.replace("-","")}&limit=200{division}')
  return [x for e in d.get('events',[]) if (x:=event(e,sport))]
 
+def soccer_prices(odds):
+ for offer in odds or []:
+  if not isinstance(offer,dict):continue
+  provider=offer.get('provider') or {}
+  book=provider.get('displayName') or provider.get('name')
+  if not book:continue
+  lines=[]
+  for market,key,sides in (
+      ('Moneyline','moneyline',('home','draw','away')),
+      ('Goal handicap','pointSpread',('home','away')),
+      ('Goals total','total',('over','under'))):
+   for side in sides:
+    market_data=offer.get(key) or {}
+    selection=market_data.get(side) or {}
+    current=selection.get('close') or {}
+    price=num(current.get('odds'))
+    if price is None and key=='moneyline':
+     legacy=offer.get(side+'Odds' if side=='draw' else side+'TeamOdds') or {}
+     price=num(legacy.get('moneyLine'))
+    line=num(str(current.get('line','')).lstrip('ouOU')) if key!='moneyline' else None
+    if price is None or not math.isfinite(price) or not price.is_integer() or abs(price)<100:continue
+    if key!='moneyline' and (line is None or not math.isfinite(line) or (key=='total' and line<=0)):continue
+    lines.append({'market':market,'side':side,'line':line,'odds':int(price)})
+  if lines:return {'book':book,'observed_at':NOW.isoformat(),'lines':lines}
+ return None
+
 def soccer_scoreboard(day,catalog):
  date=day.replace('-','')
  payload=fetch(f'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates={date}&limit=1000')
@@ -90,8 +117,11 @@ def soccer_scoreboard(day,catalog):
   sport={'eng.1':'EPL','usa.1':'MLS'}.get(slug,'SOC-'+(league_id or 'OTHER'))
   fixture=event(raw,sport,f'https://www.espn.com/soccer/match/_/gameId/{raw["id"]}')
   if not fixture:continue
+  prices=soccer_prices(fixture['odds'])
+  if not prices:continue
   fixture={k:fixture[k] for k in ('id','espn_id','sport','event','start','day','home','away','state','status','source_url')}
   fixture['competition']=name
+  fixture['prices']=prices
   for side in ('home','away'):
    fixture[side]={k:fixture[side][k] for k in ('name','score')}
   fixtures.append(fixture)
@@ -104,8 +134,37 @@ def collect_soccer_fixtures(cache):
  updates=dict(parallel([(day,soccer_scoreboard,(day,catalog)) for day in days]))
  saved.update(updates)
  cache['soccer_scoreboards']=saved
- unique={g['espn_id']:g for day in days for g in saved.get(day,[]) if days[1]<=g['day']<=days[-2]}
+ unique={g['espn_id']:g for day in days for g in saved.get(day,[]) if g.get('prices') and days[1]<=g['day']<=days[-2]}
  return sorted(unique.values(),key=lambda g:(g['start'],g['id'])),[day for day in days if day not in updates]
+
+def golf_scoreboard(tour,year):
+ return fetch(f'https://site.api.espn.com/apis/site/v2/sports/golf/{GOLF_TOURS[tour]}/scoreboard?dates={year}&limit=100')['events']
+
+def collect_golf_tournaments(cache):
+ through=TODAY+dt.timedelta(days=60)
+ jobs={f'{tour}:{year}':(tour,year) for tour in GOLF_TOURS for year in range(TODAY.year,through.year+1)}
+ saved={key:rows for key,rows in cache.get('golf_scoreboards',{}).items() if key in jobs}
+ updates=dict(parallel([(key,golf_scoreboard,args) for key,args in jobs.items()]))
+ daily=[]
+ for key,args in jobs.items():
+  tour,_=args
+  for raw in updates.get(key,saved.get(key,[])):
+   start=(raw.get('date') or '')[:10]
+   end=(raw.get('endDate') or start)[:10]
+   if not start or end<TODAY.isoformat() or start>through.isoformat():continue
+   eid=str(raw['id'])
+   status=(raw.get('status') or {}).get('type',{}).get('description','')
+   source=next((link['href'] for link in raw.get('links',[]) if 'summary' in link.get('rel',[])),
+       f'https://www.espn.com/golf/leaderboard?tournamentId={eid}')
+   daily.append({'id':eid,'sport':tour,'event':raw['name'],'day':start,'end_day':end,'status':status,'source_url':source})
+ # Save projected fields only, since a full golf scoreboard contains the field and round scores.
+ compact={key:[{'id':raw['id'],'date':raw.get('date'),'endDate':raw.get('endDate'),
+                 'name':raw['name'],'status':raw.get('status'),'links':raw.get('links',[])}
+                for raw in rows] for key,rows in updates.items()}
+ saved.update(compact)
+ cache['golf_scoreboards']=saved
+ unique={(row['sport'],row['id']):row for row in daily}
+ return sorted(unique.values(),key=lambda row:(row['day'],row['event'],row['sport'])),sorted({jobs[key][0] for key in jobs.keys()-updates.keys()})
 def schedule(sport,team):return fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]}/teams/{team}/schedule')
 def summary(e):return fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[e["sport"]]}/summary?event={e["espn_id"]}')
 def verified_soccer_half(competition):
@@ -825,11 +884,14 @@ def main():
  for key,gs in parallel(jobs):
   for e in gs:events[e['id']]=e
  soccer_fixtures,soccer_failed_days=collect_soccer_fixtures(cache)
+ golf_tournaments,golf_failed_tours=collect_golf_tournaments(cache)
  # Revisit pending forecasts older than yesterday once per run by date/sport.
  pending={(r['sport'],iso(r.get('start')).date().isoformat()) for r in history if r.get('outcome') is None and iso(r.get('start'))<NOW-dt.timedelta(days=1) and r['sport'] in SPORTS}
  for _,gs in parallel([(f'pending:{s}:{d}',scoreboard,(s,d)) for s,d in pending]):
   for e in gs:events[e['id']]=e
  future=sorted([e for e in events.values() if not e.get('final') and e.get('state')=='pre' and NOW<iso(e['start']) and (e['day']<=(TODAY+dt.timedelta(days=7)).isoformat() if e['sport'] in ('NFL','NCAAF') else iso(e['start'])<NOW+dt.timedelta(days=2))],key=lambda e:e['start'])
+ priced_soccer_ids={g['espn_id'] for g in soccer_fixtures}
+ future=[e for e in future if e['sport'] not in SOCCER_SPORTS or e['espn_id'] in priced_soccer_ids]
  # Cache past team schedules daily; bootstrap real season-window samples.
  teams={(e['sport'],e[s]['id']) for e in future for s in ('home','away') }
  jobs=[]
@@ -974,12 +1036,14 @@ def main():
  report['calibration_tracking']=ai_record.track_calibration(ai_ledger)
  report['soccer_fixtures']=soccer_fixtures
  report['soccer_failed_days']=soccer_failed_days
+ report['golf_tournaments']=golf_tournaments
+ report['golf_failed_tours']=golf_failed_tours
  report['next_gen_audit']=nextgen.audit(TODAY,box,cache)
  write('cache.json',cache)
  report['td_candidates']={e['id']:anytime_touchdowns(events,e,prediction_box,injuries,first_scores) for e in future if e['sport'] in ('NFL','NCAAF')}
  report['game_coverage']={fixture['id']:{'sport':fixture['sport'],'predictions':sum(r['event_id']==fixture['id'] for r in rows),'ai_picks':len(ai_selections.get(fixture['id'],[])),'status':'AI picks available' if ai_selections.get(fixture['id']) else 'Projections available; no supported picks' if any(r['event_id']==fixture['id'] for r in rows) else 'Awaiting usable history / source data'} for fixture in future}
  report['daily_coverage']=[{'sport':sport,'games_today':sum(e['sport']==sport and e['day']==TODAY.isoformat() for e in future),'predictions_today':sum(r['sport']==sport and r['day']==TODAY.isoformat() for r in rows),'ai_picks_today':sum(r['sport']==sport and r['day']==TODAY.isoformat() for rs in ai_selections.values() for r in rs)} for sport in SPORTS]
- report['unsupported_coverage']=['Golf: automatic field/round projections are not connected; no golf predictions are fabricated.']
+ report['unsupported_coverage']=['Golf: ESPN tournament schedule and leaderboards are connected. Golf lines and projections require supplied data.']
  # No destructive retention of forecast history. Cache excludes bulky raw feed payloads.
  write('events.json',events);write('history.json',history);write('cache.json',cache)
  write('history-view.json',feed_transport.history_view(history))

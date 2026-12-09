@@ -26,12 +26,14 @@ assert.notEqual(lines.preferredGameOption(options).id,sevenHalf.id);
 console.log('Spread pushes, total direction, football yardage and quote ranking verified');
 
 const soccerInputs={sport:{value:''},day:{value:''},search:{value:''}};
+const prices={lines:[{market:'Moneyline',side:'draw',odds:250}]};
 const fixtures=[
- {id:'SOC-775:1',espn_id:'1',sport:'SOC-775',event:'Cup match',day:'2026-12-08',state:'in'},
- {id:'EPL:2',espn_id:'2',sport:'EPL',event:'League match',day:'2026-12-08',competition:'English Premier League'},
- {id:'SOC-775:3',espn_id:'3',sport:'SOC-775',event:'Tomorrow cup match',day:'2026-12-09'}
+ {id:'SOC-775:1',espn_id:'1',sport:'SOC-775',event:'Cup match',day:'2026-12-08',state:'in',prices},
+ {id:'EPL:2',espn_id:'2',sport:'EPL',event:'League match',day:'2026-12-08',competition:'English Premier League',prices},
+ {id:'SOC-775:3',espn_id:'3',sport:'SOC-775',event:'Tomorrow cup match',day:'2026-12-09',prices},
+ {id:'SOC-775:4',espn_id:'4',sport:'SOC-775',event:'Unpriced match',day:'2026-12-08'}
 ];
-const schedule={report:{day:'2026-12-08',soccer_fixtures:fixtures,games:[fixtures[1]]},$:id=>soccerInputs[id],active:()=>true};
+const schedule={report:{day:'2026-12-08',soccer_fixtures:fixtures,games:[fixtures[1]],golf_tournaments:[{id:'9',sport:'PGA',event:'Golf open',day:'2026-12-10',end_day:'2026-12-13'}]},$:id=>soccerInputs[id],active:()=>true};
 vm.createContext(schedule);
 vm.runInContext(src.slice(src.indexOf('const SPORT_GROUPS'),src.indexOf('function selectSportGroup')),schedule);
 vm.runInContext(src.slice(src.indexOf('function browseGames('),src.indexOf('function renderGameIndex(')),schedule);
@@ -42,3 +44,10 @@ assert.equal(schedule.browseGames()[0].fixtureOnly,true);
 soccerInputs.day.value='2026-12-09';
 assert.deepEqual(Array.from(schedule.browseGames(),g=>g.id),['SOC-775:3']);
 console.log('Soccer league/date filters, live fixtures and modeled match deduplication verified');
+
+vm.runInContext("selectedSportGroup='golf'",schedule);
+soccerInputs.sport.value='PGA';
+soccerInputs.day.value='2026-12-12';
+assert.equal(schedule.browseGames()[0].golfTournament,true);
+soccerInputs.day.value='2026-12-14';
+assert.equal(schedule.browseGames().length,0);

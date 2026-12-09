@@ -7,13 +7,30 @@ class PipelineTest(unittest.TestCase):
       'name':'Away at Home','competitions':[{'competitors':[
           {'homeAway':'home','team':{'displayName':'Home'}},
           {'homeAway':'away','team':{'displayName':'Away'}}],
-          'status':{'type':{'state':'in','description':'Second Half'}}}]}
-  with patch.object(p,'fetch',return_value={'events':[fixture]}) as fetch:
+          'status':{'type':{'state':'in','description':'Second Half'}},
+          'odds':[None,{'provider':{'name':'DraftKings'},'drawOdds':{'moneyLine':250},
+                   'total':{'over':{'close':{'line':'o2.75','odds':'-120'}}}}]}]}
+  without_odds={**fixture,'id':'43','competitions':[{**fixture['competitions'][0],'odds':[None]}]}
+  with patch.object(p,'fetch',return_value={'events':[fixture,without_odds]}) as fetch:
    games=p.soccer_scoreboard('2026-12-08',{'775':('uefa.champions','UEFA Champions League')})
   self.assertIn('/soccer/all/scoreboard?dates=20261208',fetch.call_args.args[0])
   self.assertEqual([(g['sport'],g['competition'],g['day'],g['state']) for g in games],
       [('SOC-775','UEFA Champions League','2026-12-07','in')])
   self.assertTrue(games[0]['source_url'].endswith('/42'))
+  self.assertEqual(games[0]['prices']['lines'],[
+      {'market':'Moneyline','side':'draw','line':None,'odds':250},
+      {'market':'Goals total','side':'over','line':2.75,'odds':-120}])
+
+ def test_golf_calendar_includes_ongoing_and_next_year(self):
+  def scoreboard(tour,year):
+   if tour!='PGA':return []
+   if year==2026:return [{'id':'1','name':'Ongoing','date':'2026-12-26','endDate':'2026-12-29'}]
+   return [{'id':'2','name':'Next season','date':'2027-01-08'},
+           {'id':'3','name':'Later','date':'2027-05-01'}]
+  with patch.object(p,'TODAY',dt.date(2026,12,27)),patch.object(p,'golf_scoreboard',side_effect=scoreboard):
+   games,failed=p.collect_golf_tournaments({})
+  self.assertEqual([row['event'] for row in games],['Ongoing','Next season'])
+  self.assertFalse(failed)
 
  def setUp(self):
   self.e={'id':'NBA:t','espn_id':'t','sport':'NBA','event':'Away at Home','start':(p.NOW+dt.timedelta(hours=3)).isoformat(),'day':p.TODAY.isoformat(),'home':{'id':'h','name':'Home','score':100,'periods':[25,25,25,25]},'away':{'id':'a','name':'Away','score':90,'periods':[20,20,25,25]},'final':True,'source_url':'https://www.espn.com','odds':[]}
