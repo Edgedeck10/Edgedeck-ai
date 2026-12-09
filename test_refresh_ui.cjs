@@ -51,3 +51,30 @@ soccerInputs.day.value='2026-12-12';
 assert.equal(schedule.browseGames()[0].golfTournament,true);
 soccerInputs.day.value='2026-12-14';
 assert.equal(schedule.browseGames().length,0);
+
+const golfPicks=JSON.parse(fs.readFileSync(__dirname+'/golf-picks.json','utf8'));
+assert(Number.isFinite(Date.parse(golfPicks.published_at)));
+assert(Array.isArray(golfPicks.events));
+for(const g of golfPicks.events){
+ assert(g.tournament && g.sport && g.analysis && g.start_date<=g.end_date);
+ assert(Array.isArray(g.picks));
+ for(const p of g.picks){
+  assert(p.selection && p.market && p.book && p.odds_url.startsWith('https://'));
+  assert(Number.isInteger(p.odds) && Math.abs(p.odds)>=100);
+ }
+}
+const projected={sport:'PGA',tournament:'Quoted Open',start_date:'2026-12-10',end_date:'2026-12-13',
+ analysis:'Tournament context',picks:[{rank:1,selection:'Example Golfer',market:'Top 10',book:'Example Book',
+ odds:150,odds_url:'https://example.com',analysis:'Three recent top 10s'}]};
+Object.assign(schedule,{esc:String,odd:o=>'+'+o,pct:p=>(p*100).toFixed(1)+'%',implied:o=>100/(100+o),date:String,safeUrl:String});
+schedule.report.golf_picks={published_at:'2026-12-09T01:45:00Z',events:[projected]};
+soccerInputs.day.value='2026-12-12';
+assert.match(schedule.golfPicksPanel(),/Example Golfer/);
+assert.match(schedule.golfPicksPanel(),/40.0% break-even/);
+soccerInputs.day.value='';
+schedule.report.day='2026-12-14';
+assert.doesNotMatch(schedule.golfPicksPanel(),/Example Golfer/);
+vm.runInContext("selectedSportGroup='soccer'",schedule);
+soccerInputs.sport.value='';
+assert.equal(schedule.golfPicksPanel(),'');
+console.log('Golf picks display with sourced prices and expire after the event');

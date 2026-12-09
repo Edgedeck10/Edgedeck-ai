@@ -1038,12 +1038,13 @@ def main():
  report['soccer_failed_days']=soccer_failed_days
  report['golf_tournaments']=golf_tournaments
  report['golf_failed_tours']=golf_failed_tours
+ report['golf_picks']=json.loads((ROOT/'golf-picks.json').read_text(encoding='utf-8'))
  report['next_gen_audit']=nextgen.audit(TODAY,box,cache)
  write('cache.json',cache)
  report['td_candidates']={e['id']:anytime_touchdowns(events,e,prediction_box,injuries,first_scores) for e in future if e['sport'] in ('NFL','NCAAF')}
  report['game_coverage']={fixture['id']:{'sport':fixture['sport'],'predictions':sum(r['event_id']==fixture['id'] for r in rows),'ai_picks':len(ai_selections.get(fixture['id'],[])),'status':'AI picks available' if ai_selections.get(fixture['id']) else 'Projections available; no supported picks' if any(r['event_id']==fixture['id'] for r in rows) else 'Awaiting usable history / source data'} for fixture in future}
  report['daily_coverage']=[{'sport':sport,'games_today':sum(e['sport']==sport and e['day']==TODAY.isoformat() for e in future),'predictions_today':sum(r['sport']==sport and r['day']==TODAY.isoformat() for r in rows),'ai_picks_today':sum(r['sport']==sport and r['day']==TODAY.isoformat() for rs in ai_selections.values() for r in rs)} for sport in SPORTS]
- report['unsupported_coverage']=['Golf: ESPN tournament schedule and leaderboards are connected. Golf lines and projections require supplied data.']
+ report['unsupported_coverage']=[]
  # No destructive retention of forecast history. Cache excludes bulky raw feed payloads.
  write('events.json',events);write('history.json',history);write('cache.json',cache)
  write('history-view.json',feed_transport.history_view(history))

@@ -24,13 +24,14 @@ const SPORT_GROUPS=[
  ['college-basketball','College Basketball','🏀',['NCAAB','NCAAW'],'College points, rebounds, assists and game lines.'],
  ['hockey','Hockey','🏒',['NHL'],'Shots on goal, saves, points and game totals.'],
  ['baseball','Baseball','⚾',['MLB','NPB','KBO'],'Hits, total bases, strikeouts, runs and game lines.'],
- ['golf','Golf','⛳',['PGA','LPGA','DPWT','LIV','KORN','CHAMPIONS','GOLF'],'Tournament dates and leaderboards.'],
+ ['golf','Golf','⛳',['PGA','LPGA','DPWT','LIV','KORN','CHAMPIONS','GOLF'],'Weekly picks, sportsbook odds, and tournament schedules.'],
  ['soccer','Soccer','⚽',['EPL','MLS'],'Goals, shots, saves and match markets.'],
 ];
 const soccerCode=code=>['EPL','MLS'].includes(code)||code.startsWith('SOC-');
 const soccerFixtures=()=> (report.soccer_fixtures||[]).filter(g=>g.prices?.lines?.length);
 const golfTournaments=()=>report.golf_tournaments||[];
 const golfTours={PGA:'PGA Tour',LPGA:'LPGA Tour',DPWT:'DP World Tour',LIV:'LIV Golf',KORN:'Korn Ferry Tour',CHAMPIONS:'PGA Tour Champions'};
+const golfSelected=()=>sportGroup()[0]==='golf'||Boolean(golfTours[$('sport').value]);
 function sportName(code){return golfTours[code]||soccerFixtures().find(g=>g.sport===code)?.competition||code}
 function majorSport(r){const code=String(r.sport||'').toUpperCase();return soccerCode(code)||SPORT_GROUPS.some(g=>g[3].includes(code))}
 let selectedSportGroup='all';
@@ -43,8 +44,10 @@ function sportOptions(){
 }
 function gameDayOptions(){
  const dates=[...all(),...soccerFixtures()].map(x=>x.day).filter(Boolean);
- if(sportGroup()[0]==='golf'||golfTours[$('sport').value]){
-  for(const g of golfTournaments()){
+ if(golfSelected()){
+  const projected=(report.golf_picks?.events||[]).filter(g=>g.end_date>=report.day)
+   .map(g=>({day:g.start_date,end_day:g.end_date}));
+  for(const g of [...golfTournaments(),...projected]){
    for(let day=new Date(g.day);day.toISOString().slice(0,10)<=g.end_day;day.setUTCDate(day.getUTCDate()+1)){
     dates.push(day.toISOString().slice(0,10));
    }
@@ -65,8 +68,8 @@ function renderSportNavigation(){
   const failed=report.soccer_failed_days||[];
   $('sportCoverage').textContent=`Soccer games appear when ESPN supplies a sportsbook price.${failed.length?' Some dates could not refresh.':''}`;
  }
- if(g[0]==='golf'||golfTours[$('sport').value]){
-  $('sportCoverage').textContent='Tournament schedule and leaderboards via ESPN.'+
+ if(golfSelected()){
+  $('sportCoverage').textContent='Weekly projections with sourced odds. Tournament schedule and leaderboards via ESPN.'+
    (report.golf_failed_tours?.length?' Some tours could not refresh.':'');
  }
  $('marketRail').innerHTML=['',...markets].map(m=>`<button class="chip ${$('market').value===m?'active':''}" data-market-tab="${esc(m)}" aria-pressed="${$('market').value===m}">${esc(m||'All markets')}</button>`).join('');
@@ -163,7 +166,7 @@ function preferredPrice(r){if(r.soccer_half_lean||Number.isFinite(r.soccer_prop_
 function valueRank(r){return r.odds!=null?(r.expected_roi_pct??-Infinity):-(Math.abs((r.probability/(1-(r.push_probability||0)))-.5))*100}
 function filtered(){const q=$('search').value.toLowerCase(),s=$('sport').value,m=$('market').value,d=$('day').value,t=$('lineType').value;let rows=all().filter(r=>active(r)&&($('boardView').value==='all'||primaryLine(r))&&($('priceRange').value==='all'||preferredPrice(r))&&(!q||[r.selection,r.player,r.event,r.sport].join(' ').toLowerCase().includes(q))&&matchesSport(r)&&(!m||r.market===m)&&(!d||r.day===d)&&(!t||t==='props'&&r.player_id||t==='games'&&!r.player_id||t==='priced'&&r.odds!=null||t==='suggested'&&r.odds==null)&&(!$('positive').checked||r.edge_pp>0)&&(!$('hideFlags').checked||!(r.flags||[]).length));const sort=$('sort').value;rows.sort((a,b)=>sort==='value'?((b.odds!=null&&b.expected_roi_pct>0?1:0)-(a.odds!=null&&a.expected_roi_pct>0?1:0)||valueRank(b)-valueRank(a)):sort==='edge'?(b.edge_pp??-999)-(a.edge_pp??-999):sort==='prob'?b.probability-a.probability:sort==='streak'?(b.streak||0)-(a.streak||0):sort==='start'?new Date(a.start)-new Date(b.start):(Math.min(b.sample||0,20)*.015+b.probability+(b.player_id?.1:0))-(Math.min(a.sample||0,20)*.015+a.probability+(a.player_id?.1:0)));return rows}
 function card(r){const inSlip=selected.includes(r.id),price=r.odds==null?'Suggested line':r.price_kind||'Observed snapshot',hasModel=r.sd!=null,context=r.context||{},flags=r.flags||[];return `<article class="pick"><div class="pick-head"><span class="tag">${esc(r.sport)} · ${r.soccer_half_lean?'FIRST-HALF LEAN':r.player_id?'PLAYER PROP':'GAME MARKET'}</span><span class="tag ${r.odds==null?'gold-tag':'green-tag'}">${esc(price)}</span></div><p class="small">${r.odds==null?'Unpriced research: enter the actual sportsbook line and price before assessing value.':r.expected_roi_pct>0?'Estimated positive value at the observed price; confirm availability and matchup inputs.':'No positive estimated value at the observed price.'}</p><h3>${esc(r.player||r.selection)}</h3><div class="match">${esc(r.event)}<br>${esc(date(r.start))}</div><div class="selection">${esc(label(r))}</div><div class="numbers"><div><span>Estimated hit probability</span><b class="">${pct(r.probability)}</b></div><div><span>${r.odds==null?'Model fair price':'Observed price'}</span><b class="price">${odd(r.odds??r.fair_odds??fair(r.probability))}</b></div></div><div class="mini"><div><span>Projection</span><b>${fmt(r.projection)}</b></div><div><span>${r.hit_rate==null?'Past team games':'Recent hit rate'}</span><b>${r.hit_rate==null?fmt(r.sample):pct(r.hit_rate)}</b></div><div><span>${r.odds==null?'Current streak':'Price edge'}</span><b class="${r.edge_pp>0?'green':''}">${r.odds==null?(r.streak==null?'—':r.streak+' games'):fmt(r.edge_pp)+' pp'}</b></div></div><div class="small">${r.player_id?`${Number.isFinite(r.soccer_prop_rate)?r.sample+' sampled starts · '+esc(r.soccer_lineup):r.sample+' sampled games · L5 '+r.last5_hits+'/5 · '+fmt(r.projected_minutes)+' projected min'}`:`${r.sample||0} past team games · ${r.calibration_games||0} calibration groups`}</div><div class="flags">${flags.map(x=>`<span class="tag flag">${esc(x)}</span>`).join('')}<span class="tag">${r.calibration_games>=100?'Calibration accumulating':'Unvalidated model'}</span></div><details><summary>Form, context & model notes</summary><p>${esc(r.reasoning||'User-supplied selection; probability has not been independently verified.')}</p>${r.player_id?`<p>Available baseline ${fmt(r.baseline)} · last 5 ${fmt(r.last5)} · trend ${fmt(r.trend_pct)}%<br>Per minute ${fmt(r.per_minute)} · ${esc(context.venue)} · rest ${fmt(context.rest_days)} days<br>Injury: ${esc(r.injury_status||'Not checked')}<br>Teammates listed out: ${esc((context.teammate_absences||[]).join(', ')||'None returned by feed')}</p><p>Recent values: ${(r.recent_values||[]).map(fmt).join(' · ')}</p>`:''}<p>${r.odds==null?'No sportsbook offer is attached. Fair price is model-implied, not an actual quote.':`${esc(r.bookmaker)} via ${esc(r.origin==='personal'?'your entry':'ESPN')} · observed ${esc(date(r.odds_updated||r.observed_at))}. Estimated ROI ${fmt(r.expected_roi_pct)}%. Exact availability may differ.`}</p><p>Prospective calibration samples: ${r.calibration_games||0}. No estimated edge is a guarantee of value.</p></details>${pickDetails(r)}<div class="pick-actions"><button class="white analyze" data-id="${esc(r.id)}">Analyze line</button><button class="${inSlip?'navy':'gold'} add" data-id="${esc(r.id)}">${inSlip?'✓ In studio':'+ Parlay pool'}</button></div><div class="source-line"><a href="${safeUrl(r.source_url||'https://www.espn.com/')}" target="_blank" rel="noopener">Stats & research ↗</a><a href="https://sportsbook.draftkings.com/" target="_blank" rel="noopener">DraftKings ↗</a></div></article>`}
-function renderBoard(){renderSportNavigation();renderGameIndex();const rows=filtered();$('resultCount').textContent=rows.length.toLocaleString()+' matching lines';$('cards').innerHTML=rows.length?rows.slice(0,page).map(card).join(''):`<div class="empty"><h3>No matching lines</h3><p>No picks meet the current sport, league and market filters. Check the coverage note above, choose another date, or import a real selection in Data & model.</p><button class="outline" id="emptyReset">Reset filters</button></div>`;$('more').hidden=rows.length<=page;document.querySelectorAll('.analyze').forEach(b=>b.onclick=()=>openLab(b.dataset.id));document.querySelectorAll('.add').forEach(b=>b.onclick=()=>add(b.dataset.id));if($('emptyReset'))$('emptyReset').onclick=resetFilters}
+function renderBoard(){renderSportNavigation();renderGameIndex();const rows=filtered();$('resultCount').textContent=rows.length.toLocaleString()+' matching lines';$('cards').innerHTML=rows.length?rows.slice(0,page).map(card).join(''):golfSelected()?'':`<div class="empty"><h3>No matching lines</h3><p>No picks meet the current sport, league and market filters. Check the coverage note above, choose another date, or import a real selection in Data & model.</p><button class="outline" id="emptyReset">Reset filters</button></div>`;$('more').hidden=rows.length<=page;document.querySelectorAll('.analyze').forEach(b=>b.onclick=()=>openLab(b.dataset.id));document.querySelectorAll('.add').forEach(b=>b.onclick=()=>add(b.dataset.id));if($('emptyReset'))$('emptyReset').onclick=resetFilters}
 function resetFilters(){$('boardView').value='main';$('priceRange').value='balanced';$('sort').value='value';selectedSportGroup='all';sportOptions();gameDayOptions();['search','sport','market','day','lineType'].forEach(id=>$(id).value='');$('positive').checked=false;$('hideFlags').checked=false;quick='all';document.querySelectorAll('[data-quick]').forEach(b=>b.classList.toggle('active',b.dataset.quick==='all'));page=30;renderBoard()}
 ['search','sport','market','day','lineType','sort','boardView','priceRange','positive','hideFlags'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='sport'){$('market').value='';gameDayOptions();renderGames();if(historyLoaded||pickRecord)renderHistory()}page=30;renderBoard()}));$('reset').onclick=resetFilters;$('more').onclick=()=>{page+=30;renderBoard()};$('reload').onclick=load;
 document.querySelectorAll('[data-quick]').forEach(b=>b.onclick=()=>{const savedGroup=selectedSportGroup,savedLeague=$('sport').value;resetFilters();selectedSportGroup=savedGroup;sportOptions();$('sport').value=savedLeague;quick=b.dataset.quick;document.querySelectorAll('[data-quick]').forEach(x=>x.classList.toggle('active',x===b));if(quick==='props')$('lineType').value='props';if(quick==='combos'){$('lineType').value='props';$('search').value='';$('market').value='PRA'}if(quick==='priced'){$('lineType').value='priced';$('sort').value='edge'}if(quick==='football'){selectedSportGroup='pro-football';sportOptions();$('sport').value='NFL';$('lineType').value='props'}renderBoard()});
@@ -370,7 +373,32 @@ function golfTournamentCard(g){
  <p class="small">${esc(dayLabel(g.day))}${g.end_day===g.day?'':' – '+esc(dayLabel(g.end_day))} · ${esc(g.status||'Scheduled')}</p>
  <a class="small" href="${safeUrl(g.source_url)}" target="_blank" rel="noopener">ESPN leaderboard ↗</a></article>`;
 }
-function renderGameIndex(){const node=$('gamePickBoard');if(!node)return;const opened=[...node.querySelectorAll('[data-game-picks][open]')].map(x=>({id:x.dataset.gamePicks,stake:x.querySelector('[data-game-stake]')?.value||'10'}));const games=browseGames();node.innerHTML=soccerPropLeaders()+`${selectedSportGroup==='golf'?'<h3>Golf tournaments</h3>':'<h3>Fixtures &amp; game picks</h3>'}${sportGroup()[0]==='soccer'&&!$('day').value?'<p class="small">Use the Games filter for other dates. Prices on started matches are pregame snapshots.</p>':''}<p class="small">${esc((selectedSportGroup==='golf'?report.unsupported_coverage||[]:[]).join(' '))}</p>`+ (games.length?games.map(g=>g.golfTournament?golfTournamentCard(g):g.prices?soccerFixtureCard(g,g.fixtureOnly?'':gamePickSection(g)):gamePickSection(g)).join(''):'<p class="small">No upcoming games in this sport/date selection.</p>');for(const x of node.querySelectorAll('[data-game-picks]')){const previous=opened.find(o=>o.id===x.dataset.gamePicks);if(previous){x.querySelector('[data-game-picks-body]').innerHTML=gamePicksBody(previous.id);x.open=true;x.querySelector('[data-game-stake]').value=previous.stake;updateGameReview(x)}}}
+function golfPicksPanel(){
+ if(!golfSelected())return '';
+ const day=$('day').value,query=$('search').value.trim().toLowerCase();
+ const feed=report.golf_picks||{};
+ const events=(feed.events||[]).filter(g=>g.end_date>=report.day&&matchesSport(g))
+  .filter(g=>!day||g.start_date<=day&&day<=g.end_date)
+  .filter(g=>!query||[g.tournament,...g.picks.map(p=>p.selection)].join(' ').toLowerCase().includes(query));
+ const link=(url,label)=>`<a href="${safeUrl(url)}" target="_blank" rel="noopener">${esc(label)} ↗</a>`;
+ const eventCard=g=>`<article class="game">
+  <p class="small">${esc(sportName(g.sport))} · ${esc(g.start_date)} to ${esc(g.end_date)}</p>
+  <h4>${esc(g.tournament)}</h4><p>${esc(g.analysis)}</p>
+  ${g.picks.map(p=>`<div class="game-pick">
+    <b>#${esc(p.rank)} ${esc(p.selection)} · ${esc(p.market)}</b>
+    <p class="small">${esc(odd(p.odds))} at ${link(p.odds_url,p.book)} · ${pct(implied(p.odds))} break-even
+    ${Number.isFinite(p.probability)?` · ${pct(p.probability)} projected`:' · Research lean'}</p>
+    <p>${esc(p.analysis)}</p>
+  </div>`).join('')}
+  <p class="small">${(g.sources||[]).map(s=>link(s.url,s.label)).join(' · ')}</p>
+ </article>`;
+ return `<section class="game-pick-board" aria-label="Weekly golf projections">
+  <h3>Weekly golf projections</h3>
+  ${events.length?`<p class="small">Pregame research and sportsbook price snapshots · published ${esc(date(feed.published_at))}</p>${events.map(eventCard).join('')}`:
+   '<p class="small">No weekly projections for this selection.</p>'}
+ </section>`;
+}
+function renderGameIndex(){const node=$('gamePickBoard');if(!node)return;const opened=[...node.querySelectorAll('[data-game-picks][open]')].map(x=>({id:x.dataset.gamePicks,stake:x.querySelector('[data-game-stake]')?.value||'10'}));const games=browseGames();node.innerHTML=golfPicksPanel()+soccerPropLeaders()+`${selectedSportGroup==='golf'?'<h3>Golf tournaments</h3>':'<h3>Fixtures &amp; game picks</h3>'}${sportGroup()[0]==='soccer'&&!$('day').value?'<p class="small">Use the Games filter for other dates. Prices on started matches are pregame snapshots.</p>':''}`+ (games.length?games.map(g=>g.golfTournament?golfTournamentCard(g):g.prices?soccerFixtureCard(g,g.fixtureOnly?'':gamePickSection(g)):gamePickSection(g)).join(''):'<p class="small">No upcoming games in this sport/date selection.</p>');for(const x of node.querySelectorAll('[data-game-picks]')){const previous=opened.find(o=>o.id===x.dataset.gamePicks);if(previous){x.querySelector('[data-game-picks-body]').innerHTML=gamePicksBody(previous.id);x.open=true;x.querySelector('[data-game-stake]').value=previous.stake;updateGameReview(x)}}}
 function gameLineModel(r,line){
  const spread=r.market==='Spread',under=r.side==='Under';
  const cutoff=spread?-line:line;
