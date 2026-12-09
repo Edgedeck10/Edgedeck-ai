@@ -16,12 +16,15 @@ ROOT=pathlib.Path(__file__).parent; DATA=ROOT/'data'/'classic'; DATA.mkdir(paren
 NOW=dt.datetime.now(dt.timezone.utc); TODAY=NOW.astimezone(ZoneInfo('America/Indiana/Indianapolis')).date()
 SPORTS={'NBA':'basketball/nba','NFL':'football/nfl','NHL':'hockey/nhl','MLB':'baseball/mlb','NCAAF':'football/college-football','NCAAB':'basketball/mens-college-basketball','WNBA':'basketball/wnba','EPL':'soccer/eng.1','MLS':'soccer/usa.1'}
 SOCCER_SPORTS={'EPL','MLS'}
+UCL='SOC-775'
+SPORTS[UCL]='soccer/uefa.champions'
+SOCCER_MODEL_SPORTS=SOCCER_SPORTS|{UCL}
 GOLF_TOURS={'PGA':'pga','LPGA':'lpga','DPWT':'eur','LIV':'liv','KORN':'ntw','CHAMPIONS':'champions-tour'}
 SOCCER_HALF='1st half goals'
 DEFAULTS={'NBA':(112,15),'NCAAB':(74,12),'WNBA':(81,12),'NFL':(23,10),'NCAAF':(28,15),'MLB':(4.5,3),'NHL':(3,1.8),'EPL':(1.4,1.3),'MLS':(1.5,1.4)}
 BASE_MODEL='opportunity-4.2.0'
 MODEL='opportunity-4.4.0'
-def model_for(sport):return MODEL if sport in football_weather.SPORTS else BASE_MODEL
+def model_for(sport):return 'ucl-poisson-v1' if sport==UCL else MODEL if sport in football_weather.SPORTS else BASE_MODEL
 ERRORS=[]; CAL_CACHE={}; PLAYER_LOGS={}
 COMPRESSED={'latest.json','history.json','cache.json','ai_picks.json','history-view.json','pick-record.json'}
 def read(n,d):
@@ -690,6 +693,65 @@ def make_row(e,market,side,line,mu,sd,history,**extra):
  row['gradeable']=True
  return row
 
+def ucl_regulation(e):
+ if not e.get('final'):return None
+ scores=[e[s].get('score') for s in ('home','away')]
+ if e.get('status') in ('Full Time','Final') and all(v is not None for v in scores):
+  return tuple(scores)
+ if e.get('status') not in ('After Extra Time','After Penalties','Penalty Shootout','Final After Extra Time'):return None
+ periods=[e[s].get('periods',[])[:2] for s in ('home','away')]
+ if all(len(values)==2 and all(v is not None for v in values) for values in periods):
+  return tuple(sum(values) for values in periods)
+ return None
+
+def ucl_rows(events,e,history,reviewed=None):
+ if e.get('state')!='pre' or iso(e['start'])<=NOW:return []
+ refs=[[],[]]
+ for idx,side in enumerate(('home','away')):
+  tid=e[side]['id']
+  for g in team_past(events,e,tid)[-8:]:
+   score=ucl_regulation(g)
+   if score is not None:refs[idx].append(score if g['home']['id']==tid else score[::-1])
+ sample=min(map(len,refs))
+ def rate(own,opp,prior):
+  return (sum(s[0] for s in own)+sum(s[1] for s in opp)+8*prior)/(len(own)+len(opp)+8)
+ home,away=rate(*refs,1.55),rate(*refs[::-1],1.25)
+ offer=soccer_prices(e.get('odds'))
+ def weights(mu):
+  return [math.exp(-mu)*mu**n/math.factorial(n) for n in range(20)]
+ grid=[(a,b,x*y) for a,x in enumerate(weights(home)) for b,y in enumerate(weights(away))]
+ def row(market,side,line,price,book,means,win,push,reason,source,manual=False):
+  mu=sum(means) if market=='Total' else means[0]-means[1] if side=='home' else means[1]-means[0]
+  resolved=clip(win/(1-push),.001,.999)
+  row=make_row(e,market,side,line,mu,math.sqrt(sum(means)),history,
+   selection=e['event'] if market=='Total' else e[side]['name'],sample=sample,
+   odds=price,bookmaker=book,price_kind='Observed snapshot',odds_updated=NOW.isoformat(),
+   source_url=source,reasoning=reason,flags=['Unvalidated UCL model'],ucl_reviewed=manual)
+  if manual:row['odds_updated']=reviewed['checked_at']
+  row.update(raw_probability=round(win,5),probability=round(win,5),push_probability=round(push,5),
+   fair_odds=fair(resolved),calibration_games=0,qualified=False,
+   edge_pp=round((resolved-implied(price))*100,2),expected_roi_pct=round((win*dec(price)+push-1)*100,2))
+  return row
+ rows=[]
+ if reviewed:
+  rows.append(row(reviewed['market'],reviewed['side'],reviewed['line'],reviewed['odds'],'DraftKings',
+   reviewed['means'],reviewed['win'],reviewed['push'],reviewed['analysis'],reviewed['source_url'],True))
+ if sample<4 or not offer:return rows
+ reasoning=f'Independent Poisson goal model: {home:.2f} home and {away:.2f} away expected goals from recent Champions League scoring and conceding ({len(refs[0])}/{len(refs[1])} matches, shrunk toward home/away priors). Regulation only. No lineup or cross-league strength adjustment.'
+ markets={'Moneyline':'Moneyline','Goals total':'Total','Goal handicap':'Spread'}
+ for quote in offer['lines']:
+  market,line,side,price=markets[quote['market']],quote['line'],quote['side'],quote['odds']
+  if side=='draw' or (line is not None and (line*2)%1):continue
+  if reviewed and market==reviewed['market'] and line==reviewed['line'] and side.lower()==reviewed['side'].lower():continue
+  def margin(a,b):
+   if market=='Total':return (a+b-line)*(1 if side=='over' else -1)
+   return (a-b)*(1 if side=='home' else -1)+(line or 0)
+  win=sum(p for a,b,p in grid if margin(a,b)>0)
+  push=sum(p for a,b,p in grid if margin(a,b)==0) if market!='Moneyline' else 0
+  rows.append(row(market,side.title() if market=='Total' else side,line,price,offer['book'],
+   (home,away),win,push,reasoning,e['source_url']))
+ return rows
+
 def extract_prices(e):
  books=e.get('odds') or []
  if not books:return {}
@@ -837,6 +899,11 @@ def player_rows(events,e,box,injuries,history):
 
 def actual_value(r,e,box):
  market=r.get('market');side=r.get('side')
+ if e.get('sport')==UCL:
+  scores=ucl_regulation(e)
+  if scores is None:return None
+  home,away=scores
+  return home+away if market=='Total' else away-home if market=='Spread' and side=='away' else home-away
  if r.get('player_id'):
   found=next((x for x in box.get(e['id'],[]) if x['player_id']==r['player_id']),None)
   return expanded(found['stats']).get(market) if found else None
@@ -850,6 +917,14 @@ def actual_value(r,e,box):
 def settle(r,e,box):
  if not e.get('final'):return None
  market=r.get('market','Moneyline');line=r.get('line');side=r.get('side');actual=None
+ if e.get('sport')==UCL:
+  scores=ucl_regulation(e)
+  if scores is None:return None
+  home,away=scores
+  if market=='Moneyline':return int(home>away if side=='home' else away>home)
+  if line is None:return None
+  margin=(home+away-line)*(1 if side=='Over' else -1) if market=='Total' else (home-away)*(1 if side=='home' else -1)+line
+  return 'push' if margin==0 else int(margin>0)
  if r.get('player_id'):
   found=next((x for x in box.get(e['id'],[]) if x['player_id']==r['player_id']),None)
   # Missing player may be DNP or incomplete data: don't infer a loss or void.
@@ -891,7 +966,7 @@ def main():
   for e in gs:events[e['id']]=e
  future=sorted([e for e in events.values() if not e.get('final') and e.get('state')=='pre' and NOW<iso(e['start']) and (e['day']<=(TODAY+dt.timedelta(days=7)).isoformat() if e['sport'] in ('NFL','NCAAF') else iso(e['start'])<NOW+dt.timedelta(days=2))],key=lambda e:e['start'])
  priced_soccer_ids={g['espn_id'] for g in soccer_fixtures}
- future=[e for e in future if e['sport'] not in SOCCER_SPORTS or e['espn_id'] in priced_soccer_ids]
+ future=[e for e in future if e['sport'] not in SOCCER_MODEL_SPORTS or e['espn_id'] in priced_soccer_ids]
  # Cache past team schedules daily; bootstrap real season-window samples.
  teams={(e['sport'],e[s]['id']) for e in future for s in ('home','away') }
  jobs=[]
@@ -902,7 +977,8 @@ def main():
   sport=key.split(':')[0]
   for raw in d.get('events',[]):
    e=event(raw,sport)
-   if e and e['final'] and NOW-dt.timedelta(days=60)<iso(e['start'])<NOW:events[e['id']]=e
+   window=120 if sport==UCL else 60
+   if e and e['final'] and NOW-dt.timedelta(days=window)<iso(e['start'])<NOW:events[e['id']]=e
   cache['schedules'][key]=TODAY.isoformat()
  write('cache.json',cache);write('events.json',events)
  # Current rosters prevent stale traded-player membership. Daily cache; report missing roster explicitly.
@@ -941,7 +1017,7 @@ def main():
  # Backfill a bounded set of final boxscores; completed boxes retained, recent missing boxes retried.
  needed={}
  for e in future:
-  if e['sport'] not in tuple(SPORTS):continue
+  if e['sport']==UCL or e['sport'] not in SPORTS:continue
   for side in ('home','away'):
    for g in team_past(events,e,e[side]['id'])[-12:]:
     football=g['sport'] in ('NFL','NCAAF')
@@ -976,6 +1052,7 @@ def main():
   if result is not None:
    r['outcome']=result;r['actual_value']=actual_value(r,e,box);r['graded_at']=NOW.isoformat();r['profit_units']=0 if result=='push' else round(dec(r['odds'])-1 if result else -1,4) if r.get('odds') else None
  rows=[]
+ reviewed_ucl=json.loads((ROOT/'ucl-reviewed-picks.json').read_text())
  # Old hockey parser could confuse shootout SOG with regulation shots; do not model those boxes.
  prediction_box={k:v for k,v in box.items() if not v or v[0]['sport']!='NHL' or cache['box_schema'].get(k)==4}
  for key,records in prediction_box.items():
@@ -988,6 +1065,9 @@ def main():
   if e['sport'] in football_weather.SPORTS:
    statuses[e['id']]=reconcile_football_availability(events,e,prediction_box,statuses[e['id']])
    injuries.extend(statuses[e['id']])
+  if e['sport']==UCL:
+   rows+=ucl_rows(events,e,history,reviewed_ucl.get(e['espn_id']))
+   continue
   e['availability_impact']=injury_impact(events,e,prediction_box,statuses[e['id']])
   rows+=team_rows(events,e,history)
   if e['sport'] in SOCCER_SPORTS:
@@ -997,7 +1077,7 @@ def main():
   e.pop('football_rosters',None)
  learning=ai_record.calibration(ai_ledger,NOW.isoformat(),model_for)
  for row in rows:
-  if row['market']!=SOCCER_HALF and 'soccer_prop_rate' not in row:ai_record.apply(row,learning)
+  if row['market']!=SOCCER_HALF and 'soccer_prop_rate' not in row and not row.get('ucl_reviewed'):ai_record.apply(row,learning)
  by_event=defaultdict(list)
  for row in rows:by_event[row['event_id']].append(row)
  current_football={}

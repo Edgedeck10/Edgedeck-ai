@@ -14,7 +14,7 @@ function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=
 document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.nav)));
 function label(r){return r.market==='Moneyline'?'Moneyline':r.market==='Spread'?'Spread '+(r.line>0?'+':'')+fmt(r.line):r.side+' '+fmt(r.line)+' '+r.market}
 function setOptions(id,values,first,labelFor=v=>v){const old=$(id).value;$(id).innerHTML=`<option value="">${first}</option>`+[...new Set(values)].sort().map(v=>`<option value="${esc(v)}">${esc(labelFor(v))}</option>`).join('');$(id).value=values.includes(old)?old:''}
-function enrich(r){if(r.odds!=null){r.break_even=implied(r.odds);r.edge_pp=(r.probability-r.break_even)*100;r.expected_roi_pct=(r.probability*(decimal(r.odds)-1)-(1-r.probability-(r.push_probability||0)))*100}return r}
+function enrich(r){if(r.odds!=null){r.break_even=implied(r.odds);r.edge_pp=(r.probability/(1-(r.push_probability||0))-r.break_even)*100;r.expected_roi_pct=(r.probability*(decimal(r.odds)-1)-(1-r.probability-(r.push_probability||0)))*100}return r}
 
 const SPORT_GROUPS=[
  ['all','All sports','◈',[], 'Explore player props and game markets across the board.'],
@@ -422,8 +422,8 @@ function gameLineModel(r,line){
   evidence:scores.length?gained+' of '+scores.length+' recent matchup-team results would have switched to a win.':null};
 }
 function gameOptions(r){
- const gameMarket=!r.player_id&&['Spread','Total'].includes(r.market)&&!r.soccer_half_lean&&Number.isFinite(r.line)&&Number.isFinite(r.sd)&&Number.isFinite(r.projection);
- const options=[{id:r.id,line:r.line,side:r.side,probability:r.probability,price:r.odds??r.fair_odds,fair:r.fair_odds,actual:r.odds!=null,row:r,push:gameMarket?gameLineModel(r,r.line).push:enginePrice(r,r.line,r.side,null)?.push_probability??0}];
+ const gameMarket=r.sport!=='SOC-775'&&!r.player_id&&['Spread','Total'].includes(r.market)&&!r.soccer_half_lean&&Number.isFinite(r.line)&&Number.isFinite(r.sd)&&Number.isFinite(r.projection);
+ const options=[{id:r.id,line:r.line,side:r.side,probability:r.probability,price:r.odds??r.fair_odds,fair:r.fair_odds,actual:r.odds!=null,row:r,push:r.sport==='SOC-775'?(r.push_probability??0):gameMarket?gameLineModel(r,r.line).push:enginePrice(r,r.line,r.side,null)?.push_probability??0}];
  if(r.player_id&&r.side==='Over'){
   const yardage=r.market.endsWith(' yards');
   const ladder=yardage?[5,10].map(step=>Math.max(.5,r.line-step)):alternateLadder(r,sportsbookAnchors[anchorKey(r)]).map(a=>a.line);

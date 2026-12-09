@@ -1,0 +1,16 @@
+{
+  "401915368": {
+    "market": "Total", "side": "Under", "line": 3, "odds": 110,
+    "means": [1.32, 1.29], "win": 0.515922, "push": 0.217902,
+    "checked_at": "2026-12-09T18:11:00Z",
+    "source_url": "https://betsharp.com/ucl/?day=2026-12-09",
+    "analysis": "DRatings projects a combined 2.61 goals. A Poisson approximation wins at zero to two goals and refunds at exactly three. DraftKings price via BetSharp, checked December 9 before kickoff."
+  },
+  "401915365": {
+    "market": "Moneyline", "side": "home", "line": null, "odds": 105,
+    "means": [1.88, 1.20], "win": 0.535, "push": 0,
+    "checked_at": "2026-12-09T18:11:00Z",
+    "source_url": "https://betsharp.com/ucl/?day=2026-12-09",
+    "analysis": "DRatings projects Stuttgart for 1.88 goals versus 1.20 for Lille and a 53.5% home win chance. This is a three-way moneyline, so a draw loses. DraftKings price via BetSharp, checked December 9 before kickoff."
+  }
+}

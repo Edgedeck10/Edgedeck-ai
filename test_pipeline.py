@@ -32,6 +32,28 @@ class PipelineTest(unittest.TestCase):
   self.assertEqual([row['event'] for row in games],['Ongoing','Next season'])
   self.assertFalse(failed)
 
+ def test_ucl_prices_and_regulation_grading(self):
+  game={**self.e,'sport':p.UCL,'id':p.UCL+':t','final':False,'state':'pre'}
+  game['odds']=[{'provider':{'name':'DraftKings'},'total':{
+      'under':{'close':{'line':'u3','odds':'+110'}},
+      'over':{'close':{'line':'o3.25','odds':'-110'}}}}]
+  past={}
+  for i in range(4):
+   past[str(i)]={**game,'id':str(i),'start':(p.NOW-dt.timedelta(days=i+1)).isoformat(),
+      'final':True,'status':'Full Time','home':{**game['home'],'score':2},
+      'away':{**game['away'],'score':1}}
+  rows=p.ucl_rows(past,game,[])
+  self.assertEqual([(r['side'],r['line']) for r in rows],[('Under',3)])
+  self.assertGreater(rows[0]['push_probability'],0)
+  self.assertEqual(p.settle(rows[0],past['0'],{}),'push')
+  tied={**past['0'],'home':{**game['home'],'score':1},'away':{**game['away'],'score':1}}
+  self.assertEqual(p.settle({'market':'Moneyline','side':'home'},tied,{}),0)
+  extra={**past['0'],'status':'After Extra Time','home':{**game['home'],'score':3,'periods':[0,1,2]},
+         'away':{**game['away'],'score':1,'periods':[1,0,0]}}
+  self.assertEqual(p.actual_value(rows[0],extra,{}),2)
+  self.assertEqual(p.settle(rows[0],extra,{}),1)
+  self.assertEqual(p.ucl_rows(past,{**game,'state':'in'},[]),[])
+
  def setUp(self):
   self.e={'id':'NBA:t','espn_id':'t','sport':'NBA','event':'Away at Home','start':(p.NOW+dt.timedelta(hours=3)).isoformat(),'day':p.TODAY.isoformat(),'home':{'id':'h','name':'Home','score':100,'periods':[25,25,25,25]},'away':{'id':'a','name':'Away','score':90,'periods':[20,20,25,25]},'final':True,'source_url':'https://www.espn.com','odds':[]}
  def test_grade_exact_markets(self):

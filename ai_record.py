@@ -1,9 +1,10 @@
 """Prospective per-game AI selections and cautious, holdout-gated calibration."""
 import math,statistics as st
 from collections import defaultdict
-GROUPS={'NFL':'Pro Football','CFL':'Pro Football','UFL':'Pro Football','NCAAF':'College Football','NBA':'Pro Basketball','WNBA':'Pro Basketball','NCAAB':'College Basketball','NCAAW':'College Basketball','NHL':'Hockey','MLB':'Baseball','EPL':'Soccer','MLS':'Soccer','PGA':'Golf','LPGA':'Golf'}
+GROUPS={'NFL':'Pro Football','CFL':'Pro Football','UFL':'Pro Football','NCAAF':'College Football','NBA':'Pro Basketball','WNBA':'Pro Basketball','NCAAB':'College Basketball','NCAAW':'College Basketball','NHL':'Hockey','MLB':'Baseball','EPL':'Soccer','MLS':'Soccer','SOC-775':'Soccer','PGA':'Golf','LPGA':'Golf'}
 def mean(xs):return st.mean(xs) if xs else None
 def supported(r):
+ if r.get('ucl_reviewed'):return (r.get('expected_roi_pct') or 0)>0
  if 'soccer_prop_rate' in r:return False  # Daily soccer leaders are model leans, tracked in Forecasts.
  if r.get('sample',0)<(5 if r.get('player_id') else 1):return False
  if r.get('soccer_half_lean') and r.get('sample',0)>=5:return True
@@ -11,10 +12,10 @@ def supported(r):
  return bool(r.get('player_id') and r.get('projection') is not None and r.get('line') is not None and r['side']=='Over' and r['projection']>r['line'] and r['probability']>.5)
 def choose(rows):
  candidates=[r for r in rows if supported(r) and (not r.get('player_id') or r['side']=='Over' and r['line']==r.get('base_line')) and (r.get('soccer_half_lean') or -200<=(r.get('odds') if r.get('odds') is not None else r.get('fair_odds',-99999))<=200) and not any(str(f).lower() in ('out','suspended','injured reserve','questionable','doubtful') for f in r.get('flags',[]))]
- candidates.sort(key=lambda r:(-(r.get('odds') is not None and (r.get('expected_roi_pct') or 0)>0),-bool(r.get('player_id')),-(r.get('expected_roi_pct') or 0) if r.get('odds') is not None else 0,-r.get('sample',0),-r['probability']))
+ candidates.sort(key=lambda r:(-bool(r.get('ucl_reviewed')),-(r.get('odds') is not None and (r.get('expected_roi_pct') or 0)>0),-bool(r.get('player_id')),-(r.get('expected_roi_pct') or 0) if r.get('odds') is not None else 0,-r.get('sample',0),-r['probability']))
  seen=set();result=[]
  for r in candidates:
-  key=('player',r['player_id']) if r.get('player_id') else ('market',r['market'],r.get('team_id','game'))
+  key=('player',r['player_id']) if r.get('player_id') else ('market',r['market'],('game' if r.get('sport')=='SOC-775' else r.get('team_id','game')))
   if key in seen:continue
   seen.add(key);result.append(r)
   if len(result)==10:break
