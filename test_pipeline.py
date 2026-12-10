@@ -247,3 +247,29 @@ class SoccerPlayerPropsRegression(unittest.TestCase):
   self.assertTrue(all(x['odds'] is None and x['soccer_price_floor']>=-110 for x in rows))
   for row in rows:
    self.assertEqual(p.settle(row,events['MLS:1'],boxes),int(row['market']=='Shots on target'))
+
+class FootballRushingRegression(unittest.TestCase):
+ def parse(self, sport, labels, values):
+  def group(name, labels, values):
+   return {'name':name,'labels':labels,'athletes':[{'athlete':{'id':'1','displayName':'Runner'},'stats':values}]}
+  payload={'boxscore':{'players':[{'team':{'id':'h'},'statistics':[
+   group('rushing',labels,values),group('passing',['C/ATT','YDS'],['3/7','90']),
+   group('receiving',['REC','YDS'],['4','20']),group('fumbles',['REC'],['1'])]}]}}
+  return p.parse_box(payload,{'sport':sport,'id':'g','start':'2026-11-01T17:00Z','source_url':''})
+
+ def test_nfl_college_carries_and_receiving_are_distinct(self):
+  for sport,carries in [('NFL',17),('NCAAF',15)]:
+   with self.subTest(sport=sport):
+    rows=self.parse(sport,['CAR','YDS'],[str(carries),'90'])
+    stats=rows[0]['stats']
+    self.assertEqual(stats['Carries']+stats['Receptions'],carries+4)
+    self.assertEqual(stats['Pass attempts'],7)
+    self.assertEqual(stats['Receptions'],4)
+    self.assertTrue(p.rushing_complete(rows))
+
+ def test_carries_alias_preserves_zero_and_rejects_missing_counts(self):
+  self.assertEqual(self.parse('NFL',['CAR','ATT','YDS'],['0','9','0'])[0]['stats']['Carries'],0)
+  self.assertEqual(self.parse('NFL',['ATT','YDS'],['9','20'])[0]['stats']['Carries'],9)
+  self.assertFalse(p.rushing_complete(self.parse('NFL',['YDS'],['90'])))
+  self.assertIn(6,p.FOOTBALL_RECEPTION_SCHEMAS)
+  self.assertIn(p.FOOTBALL_BOX_SCHEMA,p.FOOTBALL_RECEPTION_SCHEMAS)

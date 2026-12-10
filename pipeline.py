@@ -22,6 +22,8 @@ SOCCER_MODEL_SPORTS=SOCCER_SPORTS|{UCL}
 GOLF_TOURS={'PGA':'pga','LPGA':'lpga','DPWT':'eur','LIV':'liv','KORN':'ntw','CHAMPIONS':'champions-tour'}
 SOCCER_HALF='1st half goals'
 DEFAULTS={'NBA':(112,15),'NCAAB':(74,12),'WNBA':(81,12),'NFL':(23,10),'NCAAF':(28,15),'MLB':(4.5,3),'NHL':(3,1.8),'EPL':(1.4,1.3),'MLS':(1.5,1.4)}
+FOOTBALL_BOX_SCHEMA=8
+FOOTBALL_RECEPTION_SCHEMAS={6,FOOTBALL_BOX_SCHEMA}
 BASE_MODEL='opportunity-4.2.0'
 MODEL='opportunity-4.4.0'
 def model_for(sport):return 'ucl-poisson-v1' if sport==UCL else MODEL if sport in football_weather.SPORTS else BASE_MODEL
@@ -365,7 +367,9 @@ def parse_box(d,e):
      if source in raw and '-' in str(raw[source]):stats[target]=num(str(raw[source]).split('-')[-1])
     for source,target in [('TGTS','Targets'),('TGT','Targets'),('SA','Shots faced'),('SH','Shots'),('S','Shots'),('ST','Shots on target'),('AB','At bats')]:
      if source in raw:stats[target]=num(raw[source])
-    if 'ATT' in raw and category=='rushing':stats['Carries']=num(raw['ATT'])
+    if category=='rushing':
+     carries=next((n for k in ('CAR','ATT') if (n:=num(raw.get(k))) is not None and n>=0 and n.is_integer()),None)
+     if carries is not None:stats['Carries']=int(carries)
     if 'C/ATT' in raw:stats['Pass attempts']=num(str(raw['C/ATT']).split('/')[-1])
     if 'YDS' in raw:
      key={'passing':'Passing yards','rushing':'Rushing yards','receiving':'Receiving yards'}.get(category)
@@ -597,6 +601,10 @@ def first_touchdown(summary, records):
  return {'player_id':next(iter(matches)) if len(matches)==1 else None,
   'period':first['period']['number'],'clock':first['clock']['displayValue'],'description':description}
 
+def rushing_complete(records):
+ rushers=[r['stats'] for r in records if 'Rushing yards' in r['stats'] or 'Carries' in r['stats']]
+ return bool(rushers) and all(s.get('Carries') is not None for s in rushers)
+
 def anytime_touchdowns(events, fixture, boxes, injuries, first_scores=None):
  """Rank NFL scorers using offensive TD opportunity from completed box scores."""
  ranked=[]
@@ -617,6 +625,8 @@ def anytime_touchdowns(events, fixture, boxes, injuries, first_scores=None):
     if len(samples)==6:break
    return samples
   own=recent_offenses(team['id'])
+  # Do not substitute an older sample or rank only one offense when recent carries are missing.
+  if any(not rushing_complete(records) for records in own):return []
   allowed=recent_offenses(opponent['id'],True)
   def td_count(records):
    return sum(r['stats'].get('Touchdowns',0) for r in records)
@@ -1011,23 +1021,31 @@ def main():
  # Preserve the original grade for audit and verify it again against a refreshed box.
  for r in history+ai_ledger:
   if r.get('market')!='Receptions' or r.get('sport') not in ('NFL','NCAAF') or not r.get('player_id'):continue
-  if cache['box_schema'].get(r['event_id'])==6 or r.get('outcome') is None:continue
+  if cache['box_schema'].get(r['event_id']) in FOOTBALL_RECEPTION_SCHEMAS or r.get('outcome') is None:continue
   r.setdefault('pre_reception_audit_grade',{k:r.get(k) for k in ('outcome','actual_value','graded_at','profit_units')})
   r.update(outcome=None,actual_value=None,graded_at=None,profit_units=None)
  # Backfill a bounded set of final boxscores; completed boxes retained, recent missing boxes retried.
- needed={}
+ needed={};urgent_football=set()
  for e in future:
   if e['sport']==UCL or e['sport'] not in SPORTS:continue
   for side in ('home','away'):
-   for g in team_past(events,e,e[side]['id'])[-12:]:
-    football=g['sport'] in ('NFL','NCAAF')
-    if not box.get(g['id']) or cache['box_schema'].get(g['id'])!=(6 if football else 7 if g['sport'] in SOCCER_SPORTS else 4) or (football and g['id'] not in first_scores):needed[g['id']]=g
+   past=team_past(events,e,e[side]['id'])[-12:]
+   imminent=e['sport'] in football_weather.SPORTS and iso(e['start'])-NOW<dt.timedelta(hours=48)
+   for g in past:
+    football=g['sport'] in football_weather.SPORTS
+    schema=FOOTBALL_BOX_SCHEMA if football else 7 if g['sport'] in SOCCER_SPORTS else 4
+    if not box.get(g['id']) or cache['box_schema'].get(g['id'])!=schema or (football and g['id'] not in first_scores):
+     needed[g['id']]=g
+     if imminent and g in past[-6:]:urgent_football.add(g['id'])
  for r in history+ai_ledger:
   if r.get('outcome') is None and r.get('player_id') and r['event_id'] in events and events[r['event_id']].get('final'):needed[r['event_id']]=events[r['event_id']]
  # Prioritize NBA player model on initial backfill, then other leagues. 180 max per run.
  queues=defaultdict(list)
- for fixture in sorted(needed.values(),key=lambda e:-iso(e['start']).timestamp()):queues[fixture['sport']].append(fixture)
- target=[]
+ ordered=sorted(needed.values(),key=lambda e:-iso(e['start']).timestamp())
+ target=[e for e in ordered if e['id'] in urgent_football][:120]
+ prioritized={e['id'] for e in target}
+ for fixture in ordered:
+  if fixture['id'] not in prioritized:queues[fixture['sport']].append(fixture)
  while queues and len(target)<180:
   for sport in list(queues):
    if len(target)<180:target.append(queues[sport].pop(0))
@@ -1035,7 +1053,14 @@ def main():
  for key,d in parallel([(e['id'],summary,(e,)) for e in target]):
   rows=parse_box(d,events[key])
   if rows:
-   box[key]=rows;cache['box_schema'][key]=6 if events[key]['sport'] in ('NFL','NCAAF') else 7 if events[key]['sport'] in SOCCER_SPORTS else 4
+   boxed=events[key]
+   if boxed['sport'] in football_weather.SPORTS:
+    complete=all(rushing_complete([r for r in rows if r['team_id']==boxed[side]['id']]) for side in ('home','away'))
+    if complete or cache['box_schema'].get(key) not in FOOTBALL_RECEPTION_SCHEMAS:
+     box[key]=rows
+     cache['box_schema'][key]=FOOTBALL_BOX_SCHEMA if complete else 6
+   else:
+    box[key]=rows;cache['box_schema'][key]=7 if boxed['sport'] in SOCCER_SPORTS else 4
    if events[key]['sport'] in ('NFL','NCAAF') and isinstance(d.get('scoringPlays'),list):
     first_scores[key]=first_touchdown(d,rows)
  write('cache.json',cache);write('events.json',events)
@@ -1047,7 +1072,7 @@ def main():
   if r.get('outcome') is not None:continue
   e=events.get(r['event_id'])
   if not e:continue
-  if r.get('market')=='Receptions' and e['sport'] in ('NFL','NCAAF') and cache['box_schema'].get(e['id'])!=6:continue
+  if r.get('market')=='Receptions' and e['sport'] in ('NFL','NCAAF') and cache['box_schema'].get(e['id']) not in FOOTBALL_RECEPTION_SCHEMAS:continue
   result=settle(r,e,box)
   if result is not None:
    r['outcome']=result;r['actual_value']=actual_value(r,e,box);r['graded_at']=NOW.isoformat();r['profit_units']=0 if result=='push' else round(dec(r['odds'])-1 if result else -1,4) if r.get('odds') else None
@@ -1056,7 +1081,7 @@ def main():
  # Old hockey parser could confuse shootout SOG with regulation shots; do not model those boxes.
  prediction_box={k:v for k,v in box.items() if not v or v[0]['sport']!='NHL' or cache['box_schema'].get(k)==4}
  for key,records in prediction_box.items():
-  if records and records[0]['sport'] in ('NFL','NCAAF') and cache['box_schema'].get(key)!=6:
+  if records and records[0]['sport'] in ('NFL','NCAAF') and cache['box_schema'].get(key) not in FOOTBALL_RECEPTION_SCHEMAS:
    prediction_box[key]=[{**r,'stats':{k:v for k,v in r['stats'].items() if k!='Receptions'}} for r in records]
  statuses=defaultdict(list)
  for row in injuries:statuses[row['event_id']].append(row)
@@ -1122,6 +1147,12 @@ def main():
  report['next_gen_audit']=nextgen.audit(TODAY,box,cache)
  write('cache.json',cache)
  report['td_candidates']={e['id']:anytime_touchdowns(events,e,prediction_box,injuries,first_scores) for e in future if e['sport'] in ('NFL','NCAAF')}
+ football_rushing_audit={
+  'imminent_boxes_pending':sum(cache['box_schema'].get(key)!=FOOTBALL_BOX_SCHEMA for key in urgent_football),
+  'verified_boxes':sum(cache['box_schema'].get(key)==FOOTBALL_BOX_SCHEMA for key,event in events.items() if event['sport'] in football_weather.SPORTS),
+  'games_with_td_candidates':sum(bool(candidates) for candidates in report['td_candidates'].values()),
+ }
+ report['football_rushing_audit']=football_rushing_audit
  report['game_coverage']={fixture['id']:{'sport':fixture['sport'],'predictions':sum(r['event_id']==fixture['id'] for r in rows),'ai_picks':len(ai_selections.get(fixture['id'],[])),'status':'AI picks available' if ai_selections.get(fixture['id']) else 'Projections available; no supported picks' if any(r['event_id']==fixture['id'] for r in rows) else 'Awaiting usable history / source data'} for fixture in future}
  report['daily_coverage']=[{'sport':sport,'games_today':sum(e['sport']==sport and e['day']==TODAY.isoformat() for e in future),'predictions_today':sum(r['sport']==sport and r['day']==TODAY.isoformat() for r in rows),'ai_picks_today':sum(r['sport']==sport and r['day']==TODAY.isoformat() for rs in ai_selections.values() for r in rs)} for sport in SPORTS]
  report['unsupported_coverage']=[]
@@ -1130,7 +1161,7 @@ def main():
  write('history-view.json',feed_transport.history_view(history))
  write('pick-record.json',feed_transport.history_view(ai_ledger))
  write('latest.json',feed_transport.compact(report,DATA/'details'))
- write('status.json',{'generated_at':NOW.isoformat(),'day':TODAY.isoformat(),'version':MODEL,'refresh_minutes':15,'transport_version':3,'games':len(future),'recommendations':len(rows),'source_errors':len(ERRORS),'soccer_player_prop_lines':sum('soccer_prop_rate' in r for r in rows),'soccer_first_half_lines':sum(r['market']==SOCCER_HALF for r in rows),'football_weather':{status:sum(e.get('weather',{}).get('status')==status for e in future) for status in sorted({e['weather']['status'] for e in future if 'weather' in e})}})
+ write('status.json',{'generated_at':NOW.isoformat(),'day':TODAY.isoformat(),'version':MODEL,'refresh_minutes':15,'transport_version':3,'games':len(future),'recommendations':len(rows),'source_errors':len(ERRORS),'football_rushing_audit':football_rushing_audit,'soccer_player_prop_lines':sum('soccer_prop_rate' in r for r in rows),'soccer_first_half_lines':sum(r['market']==SOCCER_HALF for r in rows),'football_weather':{status:sum(e.get('weather',{}).get('status')==status for e in future) for status in sorted({e['weather']['status'] for e in future if 'weather' in e})}})
  print(f'{len(future)} upcoming games | {len(rows)} lines | {sum(bool(r.get("player_id")) for r in rows)} player lines | {len(settled)} settled | {len(ERRORS)} feed errors')
 if __name__=='__main__':main()
 
