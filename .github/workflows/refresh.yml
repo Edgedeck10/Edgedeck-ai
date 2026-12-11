@@ -18,6 +18,8 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      pages_artifact: ${{ steps.pages-artifact-name.outputs.name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,8 +56,14 @@ jobs:
           cp data/classic/history-view.json.gz _site/data/classic/history.json.gz
           cp data/classic/pick-record.json.gz _site/data/classic/
           touch _site/.nojekyll
+      # A rerun shares the run ID with earlier attempts. Name its artifact
+      # separately so deployment cannot pick up a stale or duplicate artifact.
+      - name: Choose Pages artifact name
+        id: pages-artifact-name
+        run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ steps.pages-artifact-name.outputs.name }}
           path: _site
           retention-days: 1
   deploy:
@@ -68,4 +76,6 @@ jobs:
       - name: Publish free GitHub Pages site
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.refresh.outputs.pages_artifact }}
 
