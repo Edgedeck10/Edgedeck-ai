@@ -8,6 +8,7 @@ const lines={report:{game_evidence:{}},buydownQuotes:new Map(),enginePrice:()=>n
 vm.createContext(lines);
 vm.runInContext(src.slice(src.indexOf('function erf('),src.indexOf('function normalCdf(')),lines);
 vm.runInContext(src.match(/^function normalCdf.*$/m)[0],lines);
+vm.runInContext(src.slice(src.indexOf('function isUclTeamMarket('),src.indexOf('function card(')),lines);
 vm.runInContext(src.slice(src.indexOf('function gameLineModel('),src.indexOf('function optionLabel(')),lines);
 vm.runInContext(src.slice(src.indexOf('function buydownReturn('),src.indexOf('function buydownPanel(')),lines);
 const spread={id:'s',sport:'NFL',market:'Spread',side:'away',line:5,projection:-4,sd:12,probability:.53,fair_odds:-113,odds:-110};
@@ -78,3 +79,46 @@ vm.runInContext("selectedSportGroup='soccer'",schedule);
 soccerInputs.sport.value='';
 assert.equal(schedule.golfPicksPanel(),'');
 console.log('Golf picks display with sourced prices and expire after the event');
+
+(async()=>{
+ const archived=JSON.parse(fs.readFileSync(__dirname+'/ucl-reviewed-picks.json','utf8'))['401915368'];
+ const row={id:'ucl',event_id:'SOC-775:401915368',sport:'SOC-775',market:archived.market,side:archived.side,line:archived.line,odds:archived.odds,probability:.51592,push_probability:.2179,fair_odds:-194,projection:2.61,sd:1.62,ucl_reviewed:true};
+ const inputs=new Proxy({}, {get:(obj,key)=>obj[key]??={get value(){return this.input??''},set value(v){this.input=String(v)}}});
+ const lab={document:{getElementById:id=>inputs[id]},all:()=>[row],ensureDetails:async()=>{},go(){},
+  toast:msg=>{throw Error(msg)},normalCdf:()=>{throw Error('must not use normal fallback')},
+  evidencePanel:()=>'',Date,labRow:null,labOutput:null};
+ vm.createContext(lab);
+ vm.runInContext(src.slice(src.indexOf('const $='),src.indexOf('const date='))+
+  src.slice(src.indexOf('function label('),src.indexOf('const SPORT_GROUPS'))+
+  src.slice(src.indexOf('function isUclTeamMarket('),src.indexOf('function card('))+
+  src.slice(src.indexOf('async function openLab('),src.indexOf("$('labCalculate').onclick")),lab);
+ await lab.openLab('ucl');
+ assert(inputs.labLine.disabled && inputs.labSide.disabled);
+ assert.match(inputs.labResult.innerHTML,/51\.6%/);
+ assert.match(inputs.labResult.innerHTML,/21\.8%/);
+ assert.match(inputs.labResult.innerHTML,/-194/);
+ assert.match(inputs.labResult.innerHTML,/edge 18\.3 pp/);
+ assert.equal(lab.quoteSource(row),'BetSharp');
+ assert.equal(lab.quoteSource({...row,ucl_reviewed:false}),'ESPN');
+ assert.equal(lab.quoteSource(lab.labOutput),'your entry');
+ assert.equal(lab.labOutput.probability,row.probability);
+ assert.equal(lab.labOutput.push_probability,row.push_probability);
+ assert.equal(lab.labOutput.fair_odds,row.fair_odds);
+ inputs.labOdds.value='-110';lab.calculateLab();
+ assert.equal(lab.labOutput.probability,row.probability);
+ assert.equal(lab.labOutput.fair_odds,row.fair_odds);
+ assert.equal(lab.labOutput.push_probability,row.push_probability);
+ assert.match(inputs.labResult.innerHTML,/edge 13\.6 pp/);
+ inputs.labOdds.value='';lab.calculateLab();
+ assert.equal(lab.labOutput.edge_pp,null);
+ assert.equal(lab.labOutput.expected_roi_pct,null);
+ inputs.labSide.value='Over';lab.calculateLab();
+ assert.equal(lab.labOutput,null);
+ assert(inputs.labAdd.disabled);
+ inputs.labSide.value='Under';inputs.labLine.value='2.5';lab.calculateLab();
+ assert.equal(lab.labOutput,null);
+ assert.match(inputs.labResult.textContent,/published side and line/);
+ assert.equal(lines.gameOptions(row).length,1);
+ assert.equal(lines.gameOptions(row)[0].push,.2179);
+ console.log('Champions League Line Lab retains published win, push and fair odds; price-only edge is push-adjusted');
+})().catch(err=>{console.error(err);process.exitCode=1});
