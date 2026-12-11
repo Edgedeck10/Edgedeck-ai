@@ -273,3 +273,24 @@ class FootballRushingRegression(unittest.TestCase):
   self.assertFalse(p.rushing_complete(self.parse('NFL',['YDS'],['90'])))
   self.assertIn(6,p.FOOTBALL_RECEPTION_SCHEMAS)
   self.assertIn(p.FOOTBALL_BOX_SCHEMA,p.FOOTBALL_RECEPTION_SCHEMAS)
+
+class NeutralCourtRegression(unittest.TestCase):
+ def test_explicit_neutral_site_keeps_market_sides_without_home_court(self):
+  raw={'id':'cup','name':'Away at Home','date':'2026-12-12T01:00Z','competitions':[{
+   'neutralSite':True,'competitors':[{'id':'bos','homeAway':'home','team':{'displayName':'Boston'}},
+      {'id':'sas','homeAway':'away','team':{'displayName':'San Antonio'}}]}]}
+  neutral=p.event(raw,'NBA')
+  self.assertEqual((neutral['home']['id'],neutral['away']['id']),('bos','sas'))
+  self.assertTrue(neutral['neutral_site'])
+  self.assertTrue(p.uses_current_ai(neutral))
+  both=lambda e: [p.team_factors({},e,s) for s in ('home','away')]
+  h,a=both(neutral)
+  self.assertEqual((h[1]['venue_adjustment'],a[1]['venue_adjustment']),(0,0))
+  for flag in (False,None,'false'):
+   raw['competitions'][0]['neutralSite']=flag
+   home=p.event(raw,'NBA')
+   self.assertFalse(p.uses_current_ai(home))
+   ph,pa=both(home)
+   self.assertEqual((ph[1]['venue_adjustment'],pa[1]['venue_adjustment']),(1.5,-1.5))
+   self.assertAlmostEqual(h[0]+a[0],ph[0]+pa[0])
+   self.assertAlmostEqual((ph[0]-pa[0])-(h[0]-a[0]),3)

@@ -78,7 +78,7 @@ def event(e,sport,source_url=None):
  status=(c.get('status') or e.get('status') or {}).get('type',{})
  def team(t):
   x=t.get('team',{});return {'id':str(x.get('id',t.get('id',''))),'name':x.get('displayName',''),'abbr':x.get('abbreviation',''),'logo':x.get('logo'),'score':num(t.get('score')),'periods':[num(z.get('value')) for z in t.get('linescores',[])],'stats':{z['name']:num(z.get('displayValue')) for z in t.get('statistics',[]) if z.get('name')},'record':next((z.get('summary') for z in t.get('records',[]) if z.get('type')=='total'),None)}
- return {'id':sport+':'+str(e['id']),'espn_id':str(e['id']),'sport':sport,'event':e.get('name',''),'start':e.get('date'),'day':iso(e.get('date')).astimezone(ZoneInfo('America/Indiana/Indianapolis')).date().isoformat(),'home':team(sides['home']),'away':team(sides['away']),'final':bool(status.get('completed')),'state':status.get('state','pre'),'status':status.get('description',''),'odds':c.get('odds',[]),'venue':football_weather.venue_fields(c.get('venue')) if sport in football_weather.SPORTS else None,'source_url':next((x['href'] for x in e.get('links',[]) if 'summary' in x.get('rel',[])),source_url or f'https://www.espn.com/{SPORTS[sport].split("/")[1]}/game/_/gameId/{e["id"]}')}
+ return {'id':sport+':'+str(e['id']),'espn_id':str(e['id']),'sport':sport,'event':e.get('name',''),'start':e.get('date'),'day':iso(e.get('date')).astimezone(ZoneInfo('America/Indiana/Indianapolis')).date().isoformat(),'home':team(sides['home']),'away':team(sides['away']),'final':bool(status.get('completed')),'state':status.get('state','pre'),'status':status.get('description',''),'odds':c.get('odds',[]),'neutral_site':c.get('neutralSite') is True,'venue':football_weather.venue_fields(c.get('venue')) if sport in football_weather.SPORTS else None,'source_url':next((x['href'] for x in e.get('links',[]) if 'summary' in x.get('rel',[])),source_url or f'https://www.espn.com/{SPORTS[sport].split("/")[1]}/game/_/gameId/{e["id"]}')}
 def scoreboard(sport,day):
  division="&groups=90" if sport=="NCAAF" else ""
  d=fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]}/scoreboard?dates={day.replace("-","")}&limit=200{division}')
@@ -432,6 +432,9 @@ def collect_availability(future):
  for e in future:
   d=previews.get(e['id'],{})
   if not e.get('odds'):e['odds']=d.get('pickcenter',[])
+  # A summary can confirm neutral site if the schedule did not supply it.
+  if any(c.get('neutralSite') is True for c in (d.get('header') or {}).get('competitions',[]) if str(c.get('id'))==e['espn_id']):
+   e['neutral_site']=True
   if e['sport'] in SOCCER_SPORTS:e['soccer_lineups']=soccer_lineups(d,e)
   if e['sport'] in football_weather.SPORTS:
    venue=football_weather.venue_fields((d.get('gameInfo') or {}).get('venue'))
@@ -559,11 +562,11 @@ def team_factors(events,e,side):
  rest=max(0,(iso(e['start'])-iso(past[-1]['start'])).total_seconds()/86400-1) if past else None
  if e['sport'] in ('NBA','WNBA','NCAAB') and rest is not None and rest<.5:mu*=.98
  rest_adjusted=mu
- venue_adjustment=({'NBA':1.5,'NFL':1.0,'NCAAF':1.5}.get(e['sport'],.25))*(1 if side=='home' else -1)
+ venue_adjustment=0. if e.get('neutral_site') is True else {'NBA':1.5,'NFL':1.,'NCAAF':1.5}.get(e['sport'],.25)*(1 if side=='home' else -1)
  availability=e.get('availability_impact',{}).get(side,{})
  mu+=venue_adjustment+availability.get('points',0)
  weather_points=mu*(e.get('weather',{}).get('scoring',1)-1);mu+=weather_points
- return mu,{'team_name':t['name'],'team_id':t['id'],'opponent_name':o['name'],'scoring_average':mean(own,base),'opponent_allowed_average':mean(oppallow,base),'scoring_games':len(own),'opponent_defense_games':len(oppallow),'fallback_scoring':not own,'fallback_defense':not oppallow,'fallback_value':base,'blend':blend,'rest_adjustment':rest_adjusted-blend,'venue_adjustment':venue_adjustment,'availability_impact':availability,'weather_adjustment':weather_points,'projected_score':mu,'source_games':[{'event_id':g['id'],'date':g['start'],'event':g['event'],'home_score':g['home'].get('score'),'away_score':g['away'].get('score'),'home_id':g['home']['id'],'away_id':g['away']['id'],'home_name':g['home']['name'],'away_name':g['away']['name'],'home_periods':g['home'].get('periods',[]),'away_periods':g['away'].get('periods',[]),'source_url':g.get('source_url')} for g in {x['id']:x for x in past+opp}.values()],'games':len(own),'points_for':round(mean(own,base),1),'points_allowed':round(mean(allowed,base),1),'opponent_allowed':round(mean(oppallow,base),1),'rest_days':round(rest,1) if rest is not None else None,'back_to_back':rest is not None and rest<.5,'last5':own[-5:],'sd':max(sd,st.pstdev(own) if len(own)>2 else sd)*(1+availability.get('uncertainty',0))}
+ return mu,{'team_name':t['name'],'team_id':t['id'],'opponent_name':o['name'],'scoring_average':mean(own,base),'opponent_allowed_average':mean(oppallow,base),'scoring_games':len(own),'opponent_defense_games':len(oppallow),'fallback_scoring':not own,'fallback_defense':not oppallow,'fallback_value':base,'blend':blend,'rest_adjustment':rest_adjusted-blend,'venue_adjustment':venue_adjustment,'neutral_site':e.get('neutral_site') is True,'availability_impact':availability,'weather_adjustment':weather_points,'projected_score':mu,'source_games':[{'event_id':g['id'],'date':g['start'],'event':g['event'],'home_score':g['home'].get('score'),'away_score':g['away'].get('score'),'home_id':g['home']['id'],'away_id':g['away']['id'],'home_name':g['home']['name'],'away_name':g['away']['name'],'home_periods':g['home'].get('periods',[]),'away_periods':g['away'].get('periods',[]),'source_url':g.get('source_url')} for g in {x['id']:x for x in past+opp}.values()],'games':len(own),'points_for':round(mean(own,base),1),'points_allowed':round(mean(allowed,base),1),'opponent_allowed':round(mean(oppallow,base),1),'rest_days':round(rest,1) if rest is not None else None,'back_to_back':rest is not None and rest<.5,'last5':own[-5:],'sd':max(sd,st.pstdev(own) if len(own)>2 else sd)*(1+availability.get('uncertainty',0))}
 
 def first_touchdown(summary, records):
  """Return the game's first TD, preserving unresolved scorers as unknown."""
@@ -956,6 +959,11 @@ def settle(r,e,box):
  if actual==line:return 'push'
  return int(actual>line) if side=='Over' else int(actual<line)
 
+def uses_current_ai(fixture):
+ # Keep immutable published history, but show the corrected pregame selection
+ # rather than a frozen pick that assumed home court on an NBA neutral floor.
+ return fixture['sport'] in football_weather.SPORTS or (fixture['sport']=='NBA' and fixture.get('neutral_site') is True)
+
 def main():
  events=read('events.json',{});history=read('history.json',[]);ai_ledger=read('ai_picks.json',[]);cache=read('cache.json',{'box':{},'schedules':{},'rosters':{}});box=cache['box'];cache.setdefault('box_schema',{});first_scores=cache.setdefault('first_touchdowns',{})
  # Normalize legacy records; keep existing immutable forecast probabilities.
@@ -1105,10 +1113,10 @@ def main():
   if row['market']!=SOCCER_HALF and 'soccer_prop_rate' not in row and not row.get('ucl_reviewed'):ai_record.apply(row,learning)
  by_event=defaultdict(list)
  for row in rows:by_event[row['event_id']].append(row)
- current_football={}
+ current_ai={}
  for fixture in future:
   chosen=ai_record.choose(by_event[fixture['id']])
-  if fixture['sport'] in football_weather.SPORTS:current_football[fixture['id']]=chosen
+  if uses_current_ai(fixture):current_ai[fixture['id']]=chosen
   prior=[r for r in ai_ledger if r['event_id']==fixture['id']]
   if len(prior)>=10:continue
   prior_keys={('player',r['player_id']) if r.get('player_id') else ('market',r['market'],r.get('team_id','game')) for r in prior}
@@ -1121,7 +1129,7 @@ def main():
  active_ids={e['id'] for e in future}
  inactive={(r['event_id'],r['player_id']) for r in injuries if unavailable(r['status'])}
  ai_selections={eid:ai_record.choose([r for r in ai_ledger if r['event_id']==eid and (eid,r.get('player_id')) not in inactive]) for eid in active_ids}
- ai_selections.update(current_football)
+ ai_selections.update(current_ai)
  ai_summary=ai_record.summarize(ai_ledger)
  write('ai_picks.json',ai_ledger)
  # Record one pregame forecast for each exact suggested line; never mutate it when refreshing.
