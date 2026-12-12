@@ -65,15 +65,20 @@ def locate(venue, fetch):
     country = (venue.get('country') or '').strip().casefold()
     is_us_state = state.casefold() in {name.casefold() for name in STATES.values()}
     us = country in {'usa', 'us', 'united states', 'united states of america'} or (not country and is_us_state)
+    # Open-Meteo identifies Puerto Rico by territory code even without a country label.
+    puerto_rico = country in {'puerto rico', 'pr'}
     if not city or (us and not is_us_state) or (not us and not country):
         return None
-    query = urlencode({'name': city, 'count': 50, 'language': 'en', **({'countryCode': 'US'} if us else {})})
+    country_code = 'US' if us else 'PR' if puerto_rico else None
+    query = urlencode({'name': city, 'count': 50, 'language': 'en',
+                       **({'countryCode': country_code} if country_code else {})})
     results = fetch('https://geocoding-api.open-meteo.com/v1/search?' + query).get('results', [])
     matches = [
         r for r in results
         if r.get('name', '').casefold() == city.casefold()
         and (r.get('country_code') == 'US' and r.get('admin1', '').casefold() == state.casefold()
-             if us else country in {r.get('country', '').casefold(), r.get('country_code', '').casefold()})
+             if us else r.get('country_code') == 'PR' if puerto_rico
+             else country in {(r.get('country') or '').casefold(), (r.get('country_code') or '').casefold()})
         and number(r.get('latitude')) and number(r.get('longitude'))
     ]
     # Exclude same-name subdivisions or unpopulated entries when the city is unique.

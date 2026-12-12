@@ -126,6 +126,31 @@ class LazyFeedRegression(unittest.TestCase):
 
 
 class KickoffWeatherRegression(unittest.TestCase):
+ def test_geocoder_filters_puerto_rico_without_country_name_and_preserves_ambiguity(self):
+  from urllib.parse import urlparse, parse_qs
+  import football_weather as weather
+  san_juan={'name':'San Juan','country_code':'PR','feature_code':'PPLC',
+            'population':418140,'latitude':18.46633,'longitude':-66.10572}
+  argentina={**san_juan,'country_code':'AR','latitude':-31.53,'longitude':-68.52}
+  venue={'name':'Hiram Bithorn Stadium','city':'San Juan'}
+  def fetch(url):
+   self.assertEqual(parse_qs(urlparse(url).query)['countryCode'],['PR'])
+   return {'results':[argentina,san_juan,{**san_juan,'name':'San Juan Zona Urbana','latitude':18.40652}]}
+  for country in ('Puerto Rico','PR'):
+   self.assertEqual(weather.locate({**venue,'country':country},fetch),
+                    (18.46633,-66.10572,'city-level estimate'))
+  self.assertIsNone(weather.locate({**venue,'country':'Puerto Rico'},
+                                   lambda _: {'results':[argentina]}))
+  self.assertIsNone(weather.locate({**venue,'country':'Puerto Rico'},
+                                   lambda _: {'results':[san_juan,{**san_juan,'latitude':18.25}]}))
+  def fetch_us(url):
+   self.assertEqual(parse_qs(urlparse(url).query)['countryCode'],['US'])
+   return {'results':[{'name':'Springfield','country_code':'US','admin1':state,
+                      'population':10000,'feature_code':'PPL','latitude':lat,'longitude':-89.65}
+                      for state, lat in [('Missouri',37.21),('Illinois',39.8)]]}
+  self.assertEqual(weather.locate({'city':'Springfield','state':'IL','country':'USA'},fetch_us),
+                   (39.8,-89.65,'city-level estimate'))
+
  def test_forecast_affects_both_leagues_and_keeps_unconfirmed_roofs_neutral(self):
   from datetime import datetime, timezone
   from urllib.parse import urlparse, parse_qs
