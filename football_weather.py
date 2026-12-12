@@ -55,11 +55,23 @@ def number(x):
     return isinstance(x, (float, int)) and isfinite(x)
 
 
+def venue_city(venue):
+    city = (venue.get('city') or '').strip()
+    country = (venue.get('country') or '').strip().casefold()
+    # ESPN spells this stadium's city without the accent. GeoNames also has
+    # a distinct locality named Bayamon, so constrain the alias to this venue.
+    if (country in {'puerto rico', 'pr'} and city.casefold() == 'bayamon'
+            and (venue.get('name') or '').strip().casefold()
+            in {'juan ramón loubriel stadium', 'juan ramon loubriel stadium'}):
+        return 'Bayamón'
+    return city
+
+
 def locate(venue, fetch):
     lat, lon = venue.get('lat'), venue.get('lon')
     if number(lat) and number(lon) and -90 <= lat <= 90 and -180 <= lon <= 180:
         return (lat, lon, 'venue coordinates')
-    city = (venue.get('city') or '').strip()
+    city = venue_city(venue)
     state = (venue.get('state') or '').strip()
     state = STATES.get(state.upper(), state)
     country = (venue.get('country') or '').strip().casefold()
@@ -131,7 +143,7 @@ def collect(fixtures, cache, fetch, parallel, now):
                            'status': {'indoor': 'Indoor or closed roof', 'unknown': 'Roof status unconfirmed',
                                       'outdoor': 'Outdoor kickoff forecast unavailable'}[roof]}
         if roof == 'outdoor':
-            key = '|'.join(str(venue.get(field) or '') for field in ('city', 'state', 'country', 'lat', 'lon'))
+            key = '|'.join([venue_city(venue), *(str(venue.get(field) or '') for field in ('state', 'country', 'lat', 'lon'))])
             groups.setdefault(key, []).append(game)
     geo_jobs = [(key, locate, (games[0]['venue'], fetch)) for key, games in groups.items() if key not in geo]
     for key, result in parallel(geo_jobs, workers=6):

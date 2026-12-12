@@ -151,6 +151,22 @@ class KickoffWeatherRegression(unittest.TestCase):
   self.assertEqual(weather.locate({'city':'Springfield','state':'IL','country':'USA'},fetch_us),
                    (39.8,-89.65,'city-level estimate'))
 
+ def test_known_bayamon_venue_does_not_use_distinct_unaccented_locality(self):
+  from urllib.parse import urlparse, parse_qs
+  import football_weather as weather
+  city={'name':'Bayamón','country_code':'PR','feature_code':'PPLA','population':203499,
+        'latitude':18.39856,'longitude':-66.15572}
+  other={**city,'name':'Bayamon','population':1699,'latitude':18.17774,'longitude':-66.11322}
+  seen=[]
+  def fetch(url):
+   seen.append(parse_qs(urlparse(url).query)['name'][0])
+   return {'results':[city,other]}
+  venue={'name':'Juan Ramón Loubriel Stadium','city':'Bayamon','country':'Puerto Rico'}
+  self.assertEqual(weather.locate(venue,fetch),(18.39856,-66.15572,'city-level estimate'))
+  self.assertEqual(weather.locate({**venue,'name':'Other stadium'},fetch),
+                   (18.17774,-66.11322,'city-level estimate'))
+  self.assertEqual(seen,['Bayamón','Bayamon'])
+
  def test_forecast_affects_both_leagues_and_keeps_unconfirmed_roofs_neutral(self):
   from datetime import datetime, timezone
   from urllib.parse import urlparse, parse_qs
