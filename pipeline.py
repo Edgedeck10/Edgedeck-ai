@@ -496,6 +496,9 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
   if fixture['id']=='NFL:401873117' and tid=='8':
    record('4429795','Jahmyr Gibbs','RB','Inactive','Ankle; official gameday inactive',
           'https://www.detroitlions.com/news/inactives-lions-vs-titans-moore-gibbs-wagner')
+  if fixture['id']=='NFL:401873111' and tid=='3':
+   record('4259545',"D'Andre Swift",'RB','Inactive','Knee; official gameday inactive',
+          'https://www.windycitygridiron.com/chicago-bears-game-information/129563/bears-dolphins-inactives-dandre-swift-is-out-kyler-gordon-is-in')
   if fixture['id']=='NFL:401873083' and tid=='23':
    record('8439','Aaron Rodgers','QB','Released','Steelers released Rodgers November 25',
           'https://www.steelers.com/news/steelers-release-rodgers')

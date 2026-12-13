@@ -215,6 +215,7 @@ class FootballAvailabilityRegression(unittest.TestCase):
  def test_confirmed_sunday_inactives_override_stale_report_for_one_game_only(self):
   cases=[
    ('NFL:401873117','8','4429795','Jahmyr Gibbs','https://www.detroitlions.com/news/inactives-lions-vs-titans-moore-gibbs-wagner'),
+   ('NFL:401873111','3','4259545',"D'Andre Swift",'https://www.windycitygridiron.com/chicago-bears-game-information/129563/bears-dolphins-inactives-dandre-swift-is-out-kyler-gordon-is-in'),
   ]
   for eid,tid,pid,name,source in cases:
    with self.subTest(player=name):
