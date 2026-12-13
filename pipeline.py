@@ -492,6 +492,10 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
      if not unavailable(by_player.get((tid,pid),{}).get('status')):
       record(pid,row['player'],row.get('position') or '', 'Not on current roster',
         'Recent contributor missing from the verified team roster')
+  # Gameday inactives are fixture-specific, not a designation for the next game.
+  if fixture['id']=='NFL:401873117' and tid=='8':
+   record('4429795','Jahmyr Gibbs','RB','Inactive','Ankle; official gameday inactive',
+          'https://www.detroitlions.com/news/inactives-lions-vs-titans-moore-gibbs-wagner')
   if fixture['id']=='NFL:401873083' and tid=='23':
    record('8439','Aaron Rodgers','QB','Released','Steelers released Rodgers November 25',
           'https://www.steelers.com/news/steelers-release-rodgers')

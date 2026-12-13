@@ -212,6 +212,21 @@ class KickoffWeatherRegression(unittest.TestCase):
 
 
 class FootballAvailabilityRegression(unittest.TestCase):
+ def test_confirmed_sunday_inactives_override_stale_report_for_one_game_only(self):
+  cases=[
+   ('NFL:401873117','8','4429795','Jahmyr Gibbs','https://www.detroitlions.com/news/inactives-lions-vs-titans-moore-gibbs-wagner'),
+  ]
+  for eid,tid,pid,name,source in cases:
+   with self.subTest(player=name):
+    stale={'team_id':tid,'player_id':pid,'player':name,'position':'RB','status':'Questionable'}
+    fixture={'id':eid,'home':{'id':tid},'away':{'id':'99'}}
+    [inactive]=p.reconcile_football_availability({},fixture,{},[stale])
+    self.assertTrue(p.unavailable(inactive['status']))
+    self.assertEqual(inactive['event_id'],eid)
+    self.assertEqual(inactive['source_url'],source)
+    later={**fixture,'id':'NFL:401873126'}
+    self.assertEqual(p.reconcile_football_availability({},later,{},[stale]),[stale])
+
  def test_confirmed_release_marks_prior_starter_and_revises_team_prior(self):
   fixture={'id':'NFL:401873083','sport':'NFL','start':'2026-11-27T20:00Z',
            'home':{'id':'23','name':'Steelers'},'away':{'id':'7','name':'Broncos'}}
