@@ -120,6 +120,39 @@ console.log('Golf picks display with sourced prices and expire after the event')
  assert.match(inputs.labResult.textContent,/published side and line/);
  assert.equal(lines.gameOptions(row).length,1);
  assert.equal(lines.gameOptions(row)[0].push,.2179);
+ const cincy={...row,id:'cincy',sport:'NFL',market:'Spread',side:'home',line:2.5,odds:-103,
+  projection:.83,sd:13,probability:.61807,raw_probability:.601,calibration_games:125,fair_odds:-162};
+ const clipNormal=lab.normalCdf;
+ lab.all=()=>[cincy];await lab.openLab('cincy');
+ assert.equal(lab.labOutput.probability,.61807);
+ assert.equal(lab.labOutput.raw_probability,.601);
+ assert.equal(lab.labOutput.calibration_games,125);
+ assert.equal(lab.labOutput.push_probability,0);
+ assert.equal(lab.labOutput.fair_odds,-162);
+ assert(Math.abs(lab.labOutput.expected_roi_pct-21.81)<.01);
+ assert.equal(inputs.labLine.disabled,false);
+ inputs.labOdds.value='-110';lab.calculateLab();
+ assert.equal(lab.labOutput.probability,.61807);
+ assert.equal(lab.labOutput.fair_odds,-162);
+ assert(Math.abs(lab.labOutput.expected_roi_pct-18)<.01);
+ lab.normalCdf=()=>.4;lab.enginePrice=()=>null;
+ inputs.labLine.value='3.5';lab.calculateLab();
+ assert.equal(lab.labOutput.probability,.6);
+ assert.equal(lab.labOutput.calibration_games,0);
+ inputs.labLine.value='3';lab.calculateLab();
+ assert.equal(lab.labOutput,null);
+ const byu={...cincy,id:'byu',sport:'NCAAF',line:-1.5,odds:-115,probability:.54134,fair_odds:-118};
+ const buffalo={...cincy,id:'buffalo',sport:'NCAAF',market:'Total',side:'Over',line:57.5,odds:-118,probability:.5482,fair_odds:-121};
+ for(const pick of [byu,buffalo]){
+  lab.all=()=>[pick];await lab.openLab(pick.id);
+  assert.equal(lab.labOutput.probability,pick.probability);
+  assert.equal(lab.labOutput.fair_odds,pick.fair_odds);
+  assert(lab.labOutput.expected_roi_pct>0);
+ }
+ inputs.labSide.value='Under';lab.calculateLab();
+ assert.equal(lab.labOutput.probability,.4);
+ lab.normalCdf=clipNormal;
+ console.log('Half-point football repricing preserves the forecast; line or side edits recalculate');
  const guard={...row,id:'browns',sport:'NFL',market:'Spread',side:'home',line:-3,odds:-119,probability:.57112,fair_odds:-133,expected_roi_pct:5.11};
  assert.equal(lines.gameOptions(guard).length,1);
  assert.equal(lines.buydownReturn(lines.gameOptions(guard)[0],-119),null);
