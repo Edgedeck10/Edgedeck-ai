@@ -3,7 +3,11 @@ import math,statistics as st
 from collections import defaultdict
 GROUPS={'NFL':'Pro Football','CFL':'Pro Football','UFL':'Pro Football','NCAAF':'College Football','NBA':'Pro Basketball','WNBA':'Pro Basketball','NCAAB':'College Basketball','NCAAW':'College Basketball','NHL':'Hockey','MLB':'Baseball','EPL':'Soccer','MLS':'Soccer','SOC-775':'Soccer','PGA':'Golf','LPGA':'Golf'}
 def mean(xs):return st.mean(xs) if xs else None
+def legacy_soccer_moneyline(r):
+ return r.get('sport') in ('EPL','MLS') and not r.get('player_id') and r.get('market')=='Moneyline'
+
 def supported(r):
+ if legacy_soccer_moneyline(r):return False  # Price quotes remain under Fixtures.
  if r.get('ucl_reviewed'):return (r.get('expected_roi_pct') or 0)>0
  if 'soccer_prop_rate' in r:return False  # Daily soccer leaders are model leans, tracked in Forecasts.
  if r.get('sample',0)<(5 if r.get('player_id') else 1):return False
@@ -24,6 +28,7 @@ def choose(rows):
 def calibration(ledger,before,model_for=lambda sport: 'opportunity-4.2.0'):
  groups=defaultdict(list)
  for r in ledger:
+  if legacy_soccer_moneyline(r):continue
   if r.get('outcome') in (0,1) and r.get('graded_at','')<before and r.get('model_version')==model_for(r['sport']):groups[(r['sport'],r['market'])].append(r)
  output={}
  for (sport,market),rs in groups.items():
@@ -60,6 +65,7 @@ def apply(row,learning):
   row['expected_roi_pct']=100*(p*profit-(1-p-push));row['edge_pp']=100*(q-(abs(odds)/(abs(odds)+100) if odds<0 else 100/(odds+100)))
 
 def summarize(ledger):
+ ledger=[r for r in ledger if not legacy_soccer_moneyline(r)]
  groups=defaultdict(list)
  for r in ledger:
   groups['Overall'].append(r);groups[GROUPS.get(r['sport'],r['sport'])].append(r)

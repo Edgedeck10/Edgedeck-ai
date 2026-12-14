@@ -797,7 +797,8 @@ def team_rows(events,e,history):
  for side in ('home','away'):
   t=e[side];mu=m if side=='home' else -m;ctx=hf if side=='home' else af
   common={'team_id':t['id'],'selection':t['name'],'sample':sample,'context':ctx,'reasoning':f"Scoring form + opponent points allowed; {sample} paired team games available. Rest adjustment for basketball. No position-specific defensive model.",'flags':['Small sample'] if sample<10 else []}
-  q=prices.get(('Moneyline',side),{});rows.append(make_row(e,'Moneyline',side,None,m,sd,history,**common,**{k:v for k,v in q.items() if k!='line'}))
+  if e['sport'] not in SOCCER_SPORTS:
+   q=prices.get(('Moneyline',side),{});rows.append(make_row(e,'Moneyline',side,None,m,sd,history,**common,**{k:v for k,v in q.items() if k!='line'}))
   q=prices.get(('Spread',side));line=q['line'] if q and q['line'] is not None else round(-mu*2)/2+.5
   rows.append(make_row(e,'Spread',side,line,mu,sd,history,**common,**({k:v for k,v in q.items() if k!='line'} if q else {})))
   rows.append(make_row(e,'Team total','Over',max(.5,math.floor((h if side=='home' else a))-.5),h if side=='home' else a,ctx['sd'],history,**common))
@@ -936,6 +937,9 @@ def actual_value(r,e,box):
 
 def settle(r,e,box):
  if not e.get('final'):return None
+ # The old soccer model did not identify the quoted market. Leave original grades
+ # untouched and hold any unsettled rows until the exact market and score are verified.
+ if e.get('sport') in SOCCER_SPORTS and r.get('market','Moneyline')=='Moneyline' and not r.get('player_id'):return None
  market=r.get('market','Moneyline');line=r.get('line');side=r.get('side');actual=None
  if e.get('sport')==UCL:
   scores=ucl_regulation(e)
@@ -1144,7 +1148,7 @@ def main():
  for r in rows:
   if r['id'] not in seen and iso(r['start'])>NOW:
    h={k:v for k,v in r.items() if k not in ('context','reasoning','recent_values')};h['predicted_at']=NOW.isoformat();h['outcome']=None;history.append(h);seen.add(r['id'])
- settled=[r for r in history if r.get('outcome') in (0,1)];priced=[r for r in settled if r.get('profit_units') is not None]
+ settled=[r for r in history if r.get('outcome') in (0,1) and not ai_record.legacy_soccer_moneyline(r)];priced=[r for r in settled if r.get('profit_units') is not None]
  # Each event/player/market/side gets one equal-weight contribution to avoid counting many alternate lines as independent evidence.
  groups=defaultdict(list)
  for r in settled:groups[(r['event_id'],r.get('player_id'),r.get('market','Moneyline'),r.get('side'))].append(r)

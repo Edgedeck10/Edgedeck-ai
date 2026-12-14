@@ -250,6 +250,28 @@ class FootballAvailabilityRegression(unittest.TestCase):
   self.assertLess(p.team_factors(events,fixture,'home')[0],baseline)
 
 
+class LegacySoccerMoneylineRegression(unittest.TestCase):
+ def test_quoted_three_way_market_remains_visible_without_two_way_model(self):
+  fixture={'id':'EPL:401879205','sport':'EPL','event':'Tottenham at Hull','start':'2026-12-14T20:00Z',
+           'day':'2026-12-14','source_url':'https://example.com',
+           'home':{'id':'1','name':'Hull'},'away':{'id':'2','name':'Tottenham'},
+           'odds':[{'provider':{'name':'DraftKings'},'moneyline':{
+            k:{'close':{'odds':v}} for k,v in [('home',340),('draw',265),('away',-120)]}}]}
+  quotes=p.soccer_prices(fixture['odds'])
+  self.assertEqual([(q['side'],q['odds']) for q in quotes['lines']],[('home',340),('draw',265),('away',-120)])
+  self.assertNotIn('Moneyline',{r['market'] for r in p.team_rows({},fixture,[])})
+  self.assertIn('Spread',{r['market'] for r in p.team_rows({},fixture,[])})
+  self.assertNotIn('Moneyline',{r['market'] for r in p.team_rows({},{**fixture,'sport':'MLS'},[])})
+  self.assertIn('Moneyline',{r['market'] for r in p.team_rows({},{**fixture,'sport':'NBA'},[])})
+ def test_hold_unknown_legacy_settlement_only(self):
+  tie={'id':'EPL:401878743','sport':'EPL','final':True,'status':'Full Time','home':{'score':0},'away':{'score':0}}
+  saved={'event_id':tie['id'],'sport':'EPL','market':'Moneyline','side':'home','odds':-120,
+         'sample':10,'expected_roi_pct':15}
+  self.assertIsNone(p.settle(saved,tie,{}))
+  self.assertFalse(p.ai_record.supported(saved))
+  self.assertEqual(p.settle(saved,{**tie,'sport':p.UCL},{}),0)
+  self.assertEqual(p.settle(saved,{**tie,'sport':'NFL'},{}),'push')
+
 class SoccerHalftimeRegression(unittest.TestCase):
  def test_parse_completed_half_and_grade_without_full_time_leakage(self):
   comp={'status':{'type':{'completed':True,'name':'STATUS_FULL_TIME'}},

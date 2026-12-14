@@ -45,6 +45,21 @@ assert.equal(schedule.browseGames()[0].fixtureOnly,true);
 soccerInputs.day.value='2026-12-09';
 assert.deepEqual(Array.from(schedule.browseGames(),g=>g.id),['SOC-775:3']);
 console.log('Soccer league/date filters, live fixtures and modeled match deduplication verified');
+const quoteView={...fixtures[1],sport:'EPL',state:'pre',home:{name:'Hull'},away:{name:'Tottenham'},start:'2026-12-14T20:00Z',
+ source_url:'https://example.com',prices:{book:'DraftKings',observed_at:'2026-12-14T15:00Z',lines:[
+  {market:'Moneyline',side:'home',odds:340},{market:'Moneyline',side:'draw',odds:265},{market:'Moneyline',side:'away',odds:-120}]}};
+Object.assign(schedule,{esc:String,odd:o=>o>0?'+'+o:String(o),date:String,safeUrl:String});
+const quoteHtml=schedule.soccerFixtureCard(quoteView);
+assert.match(quoteHtml,/Moneyline quotes only/);
+for(const q of ['Hull','Draw','Tottenham','+340','+265','-120'])assert(quoteHtml.includes(q));
+assert.doesNotMatch(schedule.soccerFixtureCard({...quoteView,sport:'SOC-775'}),/Moneyline quotes only/);
+const testHistory={};
+vm.createContext(testHistory);
+vm.runInContext(src.slice(src.indexOf('function soccerMoneylineCorrection('),src.indexOf('function renderHistory(')),testHistory);
+const liver={id:'opportunity-4.2.0|EPL:401878743|team|Moneyline|Liverpool|home|None',bookmaker:'DraftKings',odds:-120,outcome:'push'};
+assert.match(testHistory.soccerMoneylineCorrection(liver),/Audit: loss/);
+assert.equal(testHistory.soccerMoneylineCorrection({...liver,odds:100}),'');
+
 
 vm.runInContext("selectedSportGroup='golf'",schedule);
 soccerInputs.sport.value='PGA';
@@ -163,6 +178,12 @@ console.log('Golf picks display with sourced prices and expire after the event')
  lab.all=()=>[guard];await lab.openLab('browns');
  assert.match(inputs.labResult.innerHTML,/Price comparison paused/);
  assert(inputs.labAdd.disabled);
+ const legacy={id:'hull',sport:'EPL',market:'Moneyline',model_version:'opportunity-4.2.0',odds:340,probability:.54};
+ lab.all=()=>[legacy];await lab.openLab('hull');
+ assert.equal(lab.labOutput,null);
+ lab.labRow=legacy;lab.calculateLab();
+ assert.match(inputs.labResult.textContent,/moneyline comparison is paused/);
+ assert.equal(lab.labOutput,null);
  console.log('Whole-point spreads/totals no longer publish competing returns; half-point options are retained');
  console.log('Champions League Line Lab retains published win, push and fair odds; price-only edge is push-adjusted');
 })().catch(err=>{console.error(err);process.exitCode=1});

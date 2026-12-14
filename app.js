@@ -7,13 +7,14 @@ let report={recommendations:[],metrics:{},games:[],injuries:[]},history=[],perso
 try{personal=JSON.parse(localStorage.getItem('edgedeck-personal-v2')||'[]');if(!Array.isArray(personal))personal=[]}catch(e){personal=[]}
 function save(){try{localStorage.setItem('edgedeck-personal-v2',JSON.stringify(personal))}catch(e){toast('Device storage is unavailable. Export your picks to retain them.')}}
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,4500)}
-const all=()=>[...report.recommendations,...personal.map(withholdWholeFootballPrice)];
+const all=()=>[...report.recommendations,...personal.filter(r=>!legacySoccerMoneyline(r)||!r.model_version).map(withholdWholeFootballPrice)];
 const active=r=>!r.start||new Date(r.start)>new Date();
 function safeUrl(url){try{const u=new URL(url);return u.protocol==='https:'?esc(u.href):'#'}catch(e){return '#'}}
 function go(view){currentView=view;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==view);document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x.dataset.nav===view));if(view==='board')renderBoard();if(view==='history')loadHistory();if(view==='parlay')renderSlip();if(view==='matchups')renderGames();if(view==='touchdowns')renderTouchdowns();if(view==='data'){renderHealth();renderEngineHealth();renderCoverageStatus()}document.querySelector('.tabs').scrollIntoView({block:'start',behavior:'smooth'})}
 document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.nav)));
 function label(r){return r.market==='Moneyline'?'Moneyline':r.market==='Spread'?'Spread '+(r.line>0?'+':'')+fmt(r.line):r.side+' '+fmt(r.line)+' '+r.market}
 function setOptions(id,values,first,labelFor=v=>v){const old=$(id).value;$(id).innerHTML=`<option value="">${first}</option>`+[...new Set(values)].sort().map(v=>`<option value="${esc(v)}">${esc(labelFor(v))}</option>`).join('');$(id).value=values.includes(old)?old:''}
+function legacySoccerMoneyline(r){return ['EPL','MLS'].includes(r.sport)&&!r.player_id&&r.market==='Moneyline'}
 function footballWholeTeamLine(r,line=r.line){
  return ['NFL','NCAAF'].includes(r.sport)&&!r.player_id&&['Spread','Total'].includes(r.market)&&Number.isInteger(line);
 }
@@ -116,7 +117,7 @@ function presentFeed(data){
  if(!Array.isArray(next.recommendations)||!next.generated_at)throw Error('Invalid feed');
  report={games:[],injuries:[],calibration_bins:[],...next};
  detailRequests.clear();loadedDetails.clear();
- report.recommendations=report.recommendations.map(enrich);
+ report.recommendations=report.recommendations.filter(r=>!legacySoccerMoneyline(r)).map(enrich);
  sportOptions();setOptions('market',all().map(x=>x.market),'All markets');gameDayOptions();
  renderKpis();
  if(currentView==='board')renderBoard();
@@ -189,8 +190,8 @@ document.querySelectorAll('[data-quick]').forEach(b=>b.onclick=()=>{const savedG
 // Exact-threshold normal model with transparent empirical hit rates. No invented market odds.
 function erf(x){const sign=x<0?-1:1;x=Math.abs(x);const t=1/(1+.3275911*x);return sign*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-x*x))}
 function normalCdf(x,mu,sd){return .5*(1+erf((x-mu)/(Math.max(sd,.25)*Math.sqrt(2))))}
-async function openLab(id){const row=all().find(r=>r.id===id);if(!row)return;try{await ensureDetails(row.event_id)}catch(error){toast('Detailed analysis is temporarily unavailable. Please retry.');return}labRow=all().find(r=>r.id===id);if(!labRow)return;const priceOnly=isUclTeamMarket(labRow);labOutput=null;$('labAdd').disabled=true;$('labSelected').textContent=labRow.selection+' · '+labRow.event+' · '+labRow.market+(priceOnly?' · Price comparison only':'');$('labLine').value=labRow.line??0;$('labSide').innerHTML=(priceOnly||labRow.market==='Moneyline'||labRow.market==='Spread')?`<option>${esc(labRow.side)}</option>`:'<option>Over</option><option>Under</option>';$('labSide').value=labRow.side;$('labOdds').value=labRow.odds??'';$('labBook').value=labRow.bookmaker||'DraftKings';$('labLine').disabled=priceOnly||labRow.market==='Moneyline';$('labSide').disabled=priceOnly;go('lab');calculateLab()}
-function calculateLab(){labOutput=null;$('labAdd').disabled=true;if(!labRow){toast('Choose Analyze line on the bet board first.');return}const line=Number($('labLine').value),side=$('labSide').value,entered=$('labOdds').value.trim(),o=entered===''?null:Number(entered);if(!Number.isFinite(line)||o!==null&&(!Number.isFinite(o)||Math.abs(o)<100)){toast('Enter a valid line and American odds of +100 or more / -100 or less.');return}const priceOnly=isUclTeamMarket(labRow);
+async function openLab(id){const row=all().find(r=>r.id===id);if(!row||(legacySoccerMoneyline(row)&&row.model_version))return;try{await ensureDetails(row.event_id)}catch(error){toast('Detailed analysis is temporarily unavailable. Please retry.');return}labRow=all().find(r=>r.id===id);if(!labRow)return;const priceOnly=isUclTeamMarket(labRow);labOutput=null;$('labAdd').disabled=true;$('labSelected').textContent=labRow.selection+' · '+labRow.event+' · '+labRow.market+(priceOnly?' · Price comparison only':'');$('labLine').value=labRow.line??0;$('labSide').innerHTML=(priceOnly||labRow.market==='Moneyline'||labRow.market==='Spread')?`<option>${esc(labRow.side)}</option>`:'<option>Over</option><option>Under</option>';$('labSide').value=labRow.side;$('labOdds').value=labRow.odds??'';$('labBook').value=labRow.bookmaker||'DraftKings';$('labLine').disabled=priceOnly||labRow.market==='Moneyline';$('labSide').disabled=priceOnly;go('lab');calculateLab()}
+function calculateLab(){labOutput=null;$('labAdd').disabled=true;if(!labRow){toast('Choose Analyze line on the bet board first.');return}if(legacySoccerMoneyline(labRow)&&labRow.model_version){$('labResult').textContent='Soccer moneyline comparison is paused.';return}const line=Number($('labLine').value),side=$('labSide').value,entered=$('labOdds').value.trim(),o=entered===''?null:Number(entered);if(!Number.isFinite(line)||o!==null&&(!Number.isFinite(o)||Math.abs(o)<100)){toast('Enter a valid line and American odds of +100 or more / -100 or less.');return}const priceOnly=isUclTeamMarket(labRow);
  if(footballWholeTeamLine(labRow)||footballWholeTeamLine(labRow,line)){
   $('labResult').innerHTML=wholeFootballNotice();return;
  }
@@ -235,6 +236,10 @@ function historySelection(){
  const sport=$('historySport').value;
  return rows?.filter(r=>(!sport||r.sport===sport)&&[r.selection,r.player,r.event,r.market,r.sport].join(' ').toLowerCase().includes(query));
 }
+function soccerMoneylineCorrection(r){
+ if(r.id!=='opportunity-4.2.0|EPL:401878743|team|Moneyline|Liverpool|home|None'||r.bookmaker!=='DraftKings'||r.odds!==-120||r.outcome!=='push')return '';
+ return ' · <a href="https://www.premierleague.com/en/news/4790953/key-talking-points-from-saturdays-matches/" target="_blank" rel="noopener">Audit: loss (0–0)</a> on the <a href="https://github.com/Edgedeck10/Edgedeck-ai/blob/f3d44bf6a6a022c11f217d715814adcf6aadb25d/data/classic/latest.json.gz" target="_blank" rel="noopener">archived three-way quote</a>';
+}
 function renderHistory(){
  const source=$('historySource').value==='picks'?pickRecord:history;
  if(source)setOptions('historySport',source.map(r=>r.sport).filter(Boolean),'All sports');
@@ -244,13 +249,13 @@ function renderHistory(){
  renderAlternativeResults(matching);
  const rates=Object.entries(historyCategories).map(([name,select])=>{
   const counts={wins:0,losses:0,pushes:0,pending:0};
-  for(const r of scope)if(select(r))counts[r.outcome===1?'wins':r.outcome===0?'losses':r.outcome==='push'?'pushes':'pending']++;
+  for(const r of scope)if(!legacySoccerMoneyline(r)&&select(r))counts[r.outcome===1?'wins':r.outcome===0?'losses':r.outcome==='push'?'pushes':'pending']++;
   const settled=counts.wins+counts.losses;
   return {name,...counts,rate:settled?counts.wins/settled:null};
  }).sort((a,b)=>(b.rate??-1)-(a.rate??-1));
- $('pickRates').innerHTML='<div style="overflow-x:auto"><table><thead><tr><th>Category</th><th>Win %</th><th>Won</th><th>Lost</th><th>Push</th><th>Pending</th></tr></thead><tbody>'+rates.map(r=>`<tr><td>${esc(r.name)}</td><td><b>${pct(r.rate)}</b></td><td>${r.wins}</td><td>${r.losses}</td><td>${r.pushes}</td><td>${r.pending}</td></tr>`).join('')+'</tbody></table></div>';
+ $('pickRates').innerHTML='<div style="overflow-x:auto"><table><thead><tr><th>Category</th><th>Win %</th><th>Won</th><th>Lost</th><th>Push</th><th>Pending</th></tr></thead><tbody>'+rates.map(r=>`<tr><td>${esc(r.name)}</td><td><b>${pct(r.rate)}</b></td><td>${r.wins}</td><td>${r.losses}</td><td>${r.pushes}</td><td>${r.pending}</td></tr>`).join('')+'</tbody></table></div>'+(scope.some(legacySoccerMoneyline)?'<p class="small">Archived EPL/MLS moneylines are excluded from these rates while their grades are reviewed. Original rows are preserved below.</p>':'');
  const rows=matching.reverse();
- $('historyRows').innerHTML='<p class="small">'+rows.length.toLocaleString()+' matching records</p>'+rows.slice(0,hpage).map(r=>`<div class="history-row"><div><strong>${esc(r.selection)} · ${esc(label(r))}</strong><span class="small">${esc(r.event||r.sport)} · ${date(r.start)} · final ${fmt(r.actual_value)} · ${odd(r.odds)}</span></div><span class="result ${r.outcome===1?'win':r.outcome===0?'loss':''}">${r.outcome===1?'Won':r.outcome===0?'Lost':r.outcome==='push'?'Push':'Pending'}</span></div>`).join('');
+ $('historyRows').innerHTML='<p class="small">'+rows.length.toLocaleString()+' matching records</p>'+rows.slice(0,hpage).map(r=>`<div class="history-row"><div><strong>${esc(r.selection)} · ${esc(label(r))}</strong><span class="small">${esc(r.event||r.sport)} · ${date(r.start)} · final ${fmt(r.actual_value)} · ${odd(r.odds)}${soccerMoneylineCorrection(r)}</span></div><span class="result ${r.outcome===1?'win':r.outcome===0?'loss':''}">${r.outcome===1?'Won':r.outcome===0?'Lost':r.outcome==='push'?'Push':'Pending'}</span></div>`).join('');
  $('historyMore').hidden=rows.length<=hpage;
 }
 function filteredHistory(scope){
@@ -321,7 +326,7 @@ document.addEventListener('change',e=>{if(!e.target.matches('[data-chart-window]
 // Per-game picks are rendered only when expanded, keeping the mobile board light.
 const gameSelections=new Map(),gameOptionChoices=new Map();
 function gameTopPicks(id){
- if(report.ai_selections?.[id])return report.ai_selections[id].filter(active).map(withholdWholeFootballPrice); 
+ if(report.ai_selections?.[id])return report.ai_selections[id].filter(r=>active(r)&&!legacySoccerMoneyline(r)).map(withholdWholeFootballPrice); 
  const candidates=all().filter(r=>r.event_id===id&&active(r)&&(r.sample||0)>=5&&(r.odds!=null?r.expected_roi_pct>0:r.player_id&&r.projection>r.line&&r.probability>.5)&&(!r.player_id||r.side==='Over')&&primaryLine(r)&&preferredPrice(r)&&!((r.flags||[]).some(x=>/questionable|doubtful|suspended|injured reserve|^out$/i.test(x))));
  candidates.sort((a,b)=>(b.odds!=null&&b.expected_roi_pct>0?1:0)-(a.odds!=null&&a.expected_roi_pct>0?1:0)||(b.player_id?1:0)-(a.player_id?1:0)||((b.odds!=null?b.expected_roi_pct:0)-(a.odds!=null?a.expected_roi_pct:0))||((b.sample||0)-(a.sample||0))||b.probability-a.probability);
  const seen=new Set(),picks=[];for(const r of candidates){const key=r.player_id?'player:'+r.player_id:'market:'+r.market+':'+(r.team_id||'game');if(seen.has(key))continue;seen.add(key);picks.push(r);if(picks.length===10)break}return picks;
@@ -389,6 +394,7 @@ function soccerFixtureCard(g,detail=''){
  return `<article class="game"><span class="tag">${esc(g.competition)} · ${esc(date(g.start))}</span><h3>${esc(g.event)}</h3>
  <p class="small">${esc(g.status||'Scheduled')}${score} · ${esc(g.prices.book)} via ESPN · snapshot collected ${esc(date(g.prices.observed_at))}</p>
  <table><thead><tr><th>Market</th><th>Selection</th><th>Odds</th></tr></thead><tbody>${lines}</tbody></table>
+  ${['EPL','MLS'].includes(g.sport)&&g.prices.lines.some(p=>p.market==='Moneyline')?'<p class="small">Moneyline quotes only. Projections and price comparisons are paused until the model accounts for draws.</p>':''}
  ${detail}<a class="small" href="${safeUrl(g.source_url)}" target="_blank" rel="noopener">ESPN match details ↗</a></article>`;
 }
 function golfTournamentCard(g){
