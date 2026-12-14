@@ -56,6 +56,14 @@ def calibration(ledger,before,model_for=lambda sport: 'opportunity-4.2.0'):
 
 def apply(row,learning):
  rule=learning.get(row['sport']+'|'+row['market']);row['raw_ai_probability']=row['probability'];row['learning_offset']=0.
+ # A shared offset would move both sides of a no-push total in the same
+ # direction. Keep the existing pre-overlay forecast until paired calibration
+ # can be validated. Do not change whole-point thresholds or other markets.
+ line=row.get('line')
+ if (row['sport'] in ('NCAAB','EPL') and row['market']=='Total' and not row.get('player_id') and
+     row.get('side') in ('Over','Under') and isinstance(line,(int,float)) and
+     line%1==.5 and not row.get('push_probability')):
+  return
  if not rule or not rule['conditional_probability_offset']:return
  push=row.get('push_probability',0);old=row['probability'];q=old/max(1e-9,1-push);q=max(.001,min(.999,q+rule['conditional_probability_offset']));p=q*(1-push)
  row['learning_offset']=p-old;row['probability']=p;row['learning_evidence']=rule

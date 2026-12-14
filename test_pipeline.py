@@ -250,6 +250,31 @@ class FootballAvailabilityRegression(unittest.TestCase):
   self.assertLess(p.team_factors(events,fixture,'home')[0],baseline)
 
 
+class PairedTotalLearningRegression(unittest.TestCase):
+ def test_half_point_totals_keep_complementary_forecasts_and_prices(self):
+  for sport,line,over,prices,offset in (
+   ('NCAAB',142.5,.53858,(-110,-110),-.0153275),
+   ('EPL',2.5,.45109,(-110,-115),.005647)):
+   with self.subTest(sport=sport):
+    rule={sport+'|Total':{'conditional_probability_offset':offset}}
+    rows=[]
+    for side,win,odds in zip(('Over','Under'),(over,1-over),prices):
+     row={'sport':sport,'market':'Total','side':side,'line':line,'odds':odds,
+          'probability':win,'fair_odds':p.fair(win),'expected_roi_pct':round((win*p.dec(odds)-1)*100,2)}
+     before=dict(row)
+     p.ai_record.apply(row,rule)
+     self.assertEqual(row,{**before,'raw_ai_probability':win,'learning_offset':0.})
+     rows.append(row)
+    self.assertAlmostEqual(sum(row['probability'] for row in rows),1.)
+    self.assertNotIn('push_probability',rows[0])
+    if sport=='NCAAB':self.assertEqual(rows[0]['expected_roi_pct'],2.82)
+
+ def test_other_markets_and_whole_point_totals_keep_existing_path(self):
+  for market,line in (('Total',143),('1st half total',70.5),('Points',20.5)):
+   row={'sport':'NCAAB','market':market,'side':'Over','line':line,'probability':.54,'odds':-110}
+   p.ai_record.apply(row,{'NCAAB|'+market:{'conditional_probability_offset':-.01}})
+   self.assertAlmostEqual(row['probability'],.53)
+
 class LegacySoccerMoneylineRegression(unittest.TestCase):
  def test_quoted_three_way_market_remains_visible_without_two_way_model(self):
   fixture={'id':'EPL:401879205','sport':'EPL','event':'Tottenham at Hull','start':'2026-12-14T20:00Z',
