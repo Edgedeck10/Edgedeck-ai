@@ -236,9 +236,85 @@ function historySelection(){
  const sport=$('historySport').value;
  return rows?.filter(r=>(!sport||r.sport===sport)&&[r.selection,r.player,r.event,r.market,r.sport].join(' ').toLowerCase().includes(query));
 }
+// Frozen AI pick id and quoted odds, regulation score, result, exact pregame artifact.
+const soccerDrawAudits={
+ "opportunity-4.2.0|MLS:401933555|team|Moneyline|Seattle Sounders FC|home|None": [
+  -110,
+  "1–1",
+  "https://www.mlssoccer.com/playoffs/2026/news/real-salt-lake-top-seattle-sounders-in-pks-for-wild-card-win",
+  "ac78b755b8b921a515613e3daed593e1137960eb"
+ ],
+ "opportunity-4.2.0|EPL:401878756|team|Moneyline|Aston Villa|home|None": [
+  -125,
+  "0–0",
+  "https://www.espn.com/soccer/match/_/gameId/401878756/sunderland-aston-villa",
+  "ec5dda74f52f2acd29ab8320c8969d4f4bb05bfe"
+ ],
+ "opportunity-4.2.0|MLS:401933721|team|Moneyline|FC Dallas|away|None": [
+  190,
+  "2–2",
+  "https://www.mlssoccer.com/playoffs/2026/news/fc-dallas-down-portland-timbers-in-pks-to-complete-round-one-sweep",
+  "91f0f3a9ca81f78c29ea45c390c24fb6616f04f3"
+ ],
+ "opportunity-4.2.0|MLS:401933721|team|Moneyline|Portland Timbers|home|None": [
+  110,
+  "2–2",
+  "https://www.mlssoccer.com/playoffs/2026/news/fc-dallas-down-portland-timbers-in-pks-to-complete-round-one-sweep",
+  "91f0f3a9ca81f78c29ea45c390c24fb6616f04f3"
+ ],
+ "opportunity-4.2.0|EPL:401878753|team|Moneyline|Arsenal|home|None": [
+  100,
+  "2–2",
+  "https://www.espn.com/soccer/match/_/gameId/401878753/manchester-city-arsenal",
+  "d2ee7e43e1e5fd8587d087d2226bdc7bb90d6003"
+ ],
+ "opportunity-4.2.0|EPL:401879223|team|Moneyline|AFC Bournemouth|home|None": [
+  125,
+  "0–0",
+  "https://www.espn.com/soccer/match/_/gameId/401879223/brighton-hove-albion-afc-bournemouth",
+  "14d5a2eb1a023c8d899f07998ef4a817a6e3f2aa"
+ ],
+ "opportunity-4.2.0|EPL:401878749|team|Moneyline|Tottenham Hotspur|home|None": [
+  -130,
+  "1–1",
+  "https://www.espn.com/soccer/match/_/gameId/401878749/fulham-tottenham-hotspur",
+  "149b6ea6229258f29e738bc0924a5c12c039ab14"
+ ],
+ "opportunity-4.2.0|EPL:401879215|team|Moneyline|Aston Villa|home|None": [
+  -145,
+  "3–3",
+  "https://www.espn.com/soccer/match/_/gameId/401879215/crystal-palace-aston-villa",
+  "74cfa0b521b3d108b2a1dc40441a947a7b2c6649"
+ ],
+ "opportunity-4.2.0|EPL:401878747|team|Moneyline|Nottingham Forest|home|None": [
+  185,
+  "0–0",
+  "https://www.espn.com/soccer/match/_/gameId/401878747/brighton-hove-albion-nottingham-forest",
+  "810c92b6881889cf00d2e6953a0c4a4a439295d7"
+ ],
+ "opportunity-4.2.0|EPL:401878747|team|Moneyline|Brighton & Hove Albion|away|None": [
+  150,
+  "0–0",
+  "https://www.espn.com/soccer/match/_/gameId/401878747/brighton-hove-albion-nottingham-forest",
+  "810c92b6881889cf00d2e6953a0c4a4a439295d7"
+ ],
+ "opportunity-4.2.0|EPL:401879212|team|Moneyline|Everton|home|None": [
+  135,
+  "2–2",
+  "https://www.espn.com/soccer/match/_/gameId/401879212/fulham-everton",
+  "a6d1fa818ac4393ed1942743483f6447f6256be8"
+ ],
+ "opportunity-4.2.0|EPL:401878743|team|Moneyline|Liverpool|home|None": [
+  -120,
+  "0–0",
+  "https://www.premierleague.com/en/news/4790953/key-talking-points-from-saturdays-matches/",
+  "f3d44bf6a6a022c11f217d715814adcf6aadb25d"
+ ]
+};
 function soccerMoneylineCorrection(r){
- if(r.id!=='opportunity-4.2.0|EPL:401878743|team|Moneyline|Liverpool|home|None'||r.bookmaker!=='DraftKings'||r.odds!==-120||r.outcome!=='push')return '';
- return ' · <a href="https://www.premierleague.com/en/news/4790953/key-talking-points-from-saturdays-matches/" target="_blank" rel="noopener">Audit: loss (0–0)</a> on the <a href="https://github.com/Edgedeck10/Edgedeck-ai/blob/f3d44bf6a6a022c11f217d715814adcf6aadb25d/data/classic/latest.json.gz" target="_blank" rel="noopener">archived three-way quote</a>';
+ const audit=soccerDrawAudits[r.id];
+ if(!Array.isArray(audit)||r.bookmaker!=='DraftKings'||r.odds!==audit[0]||r.outcome!=='push')return '';
+ return ` · <a href="${esc(audit[2])}" target="_blank" rel="noopener">Audit: loss (${esc(audit[1])} in regulation)</a> on the <a href="https://github.com/Edgedeck10/Edgedeck-ai/blob/${esc(audit[3])}/data/classic/latest.json.gz" target="_blank" rel="noopener">archived three-way quote</a>`;
 }
 function renderHistory(){
  const source=$('historySource').value==='picks'?pickRecord:history;

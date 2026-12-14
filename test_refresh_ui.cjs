@@ -53,12 +53,19 @@ const quoteHtml=schedule.soccerFixtureCard(quoteView);
 assert.match(quoteHtml,/Moneyline quotes only/);
 for(const q of ['Hull','Draw','Tottenham','+340','+265','-120'])assert(quoteHtml.includes(q));
 assert.doesNotMatch(schedule.soccerFixtureCard({...quoteView,sport:'SOC-775'}),/Moneyline quotes only/);
-const testHistory={};
+const testHistory={esc:String};
 vm.createContext(testHistory);
-vm.runInContext(src.slice(src.indexOf('function soccerMoneylineCorrection('),src.indexOf('function renderHistory(')),testHistory);
+vm.runInContext(src.slice(src.indexOf('const soccerDrawAudits='),src.indexOf('function renderHistory(')),testHistory);
 const liver={id:'opportunity-4.2.0|EPL:401878743|team|Moneyline|Liverpool|home|None',bookmaker:'DraftKings',odds:-120,outcome:'push'};
 assert.match(testHistory.soccerMoneylineCorrection(liver),/Audit: loss/);
 assert.equal(testHistory.soccerMoneylineCorrection({...liver,odds:100}),'');
+const audited=vm.runInContext('soccerDrawAudits',testHistory);
+assert.equal(Object.keys(audited).length,12);
+for(const [id,audit] of Object.entries(audited)){
+ assert.match(testHistory.soccerMoneylineCorrection({id,bookmaker:'DraftKings',odds:audit[0],outcome:'push'}),/Audit: loss/);
+ assert.equal(testHistory.soccerMoneylineCorrection({id,bookmaker:'DraftKings',odds:audit[0],outcome:0}),'');
+}
+
 
 
 vm.runInContext("selectedSportGroup='golf'",schedule);
