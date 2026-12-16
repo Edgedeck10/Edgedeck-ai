@@ -1,120 +1,63 @@
 {
-  "published_at": "2026-12-09T15:18:16.691Z",
+  "published_at": "2026-12-16T15:50:35.371Z",
   "events": [
     {
-      "sport": "DPWT",
-      "tournament": "AfrAsia Bank Mauritius Open",
-      "start_date": "2026-12-10",
-      "end_date": "2026-12-13",
-      "analysis": "Mont Choisy is a 7,051-yard par 72 with 156 players listed. The previous editions at this course were won at 19 under by Rozner in December 2022 and 14 under by Parry in 2024. Schaper’s 2025 win came at Heritage La Réserve. The DP World Tour lists Thursday starts of 7:05 a.m. local for Rozner and 12:25 p.m. for Jarvis. The Grand Baie forecast shows easterly winds and possible showers. The weather uncertainty and short sample make first-round leader a pass.",
+      "sport": "CHAMPIONS",
+      "tournament": "PNC Championship",
+      "start_date": "2026-12-19",
+      "end_date": "2026-12-20",
+      "analysis": "The PGA TOUR lists 20 family pairings for a 36-hole scramble at Orlando’s Ritz-Carlton Golf Club, par 72 and 7,086 yards. Saturday competition tee times were unverified at this check. Matt Kuchar returns with Carson after winning with Cameron. The available forecast points to stronger winds Sunday, with gusts around 25 mph. I weighted results for the same pair in this format and recent professional form. Incomplete partner ratings and the short format support qualitative rankings only. Prices are the December 14 Bovada snapshot. Verified quotes were limited to outrights.",
       "sources": [
         {
-          "label": "Mont Choisy tournament history",
-          "url": "https://www.montchoisygolf-abmo.com/news/ten-years-of-the-afrasia-bank-mauritius-open/"
+          "label": "PGA TOUR Staff field and format",
+          "url": "https://www.pgatour.com/article/news/latest/2026/12/14/how-to-watch-pnc-championship-team-event-tv-times-leaderboard-updates-ritz-carlton-golf-club-orlando-florida"
         },
         {
-          "label": "Course and recent form",
-          "url": "https://betting.betfair.com/golf/golf-form-guide/mauritius-open-2026-players-form-guide-071226-779.html"
+          "label": "PGA TOUR course and scoring history",
+          "url": "https://www.pgatour.com/article/news/latest/2026/12/15/pnc-championship-facts-and-figures-the-ritz-carlton-golf-club-orlando-florida"
         },
         {
-          "label": "DP World Tour round-one tee times",
-          "url": "https://www.europeantour.com/dpworld-tour/news/articles/detail/afrasia-bank-mauritius-open-tee-times-past-champions-paired-together-at-mont-choisy-le-golf-jayden-schaper-john-parry/"
+          "label": "PGA TOUR official event information",
+          "url": "https://pgatourmedia.pgatourhq.com/tours/2026/pgatourchampions/pncchampionship"
         },
         {
-          "label": "Grand Baie round-one weather",
-          "url": "https://www.wunderground.com/hourly/mu/ecroignard/IRIVIRED2/date/2026-12-10"
+          "label": "Cosmos Golf pairing history and weather",
+          "url": "https://www.golfinthecosmos.com/pages/2026-pnc-championship"
         },
         {
-          "label": "bet365 first-round markets",
-          "url": "https://news.bet365.com/en-us/article/mauritius-open-first-round-leader-odds/2026120816321295820"
+          "label": "Bovada odds snapshot via LVSB",
+          "url": "https://lasvegassportsbetting.com/golf/2026-pnc-championship-golf-tournament-odds/"
         }
       ],
       "picks": [
         {
           "rank": 1,
-          "selection": "Casey Jarvis",
-          "market": "Top 10 including ties",
-          "book": "bet365",
-          "odds": 137,
-          "odds_url": "https://news.bet365.com/en-us/article/2026-mauritius-open-betting-odds/2026120718302781681",
-          "analysis": "Jarvis recorded three top-five finishes in his last five starts, won twice in the 2026 campaign, and led this field in world ranking points since July in the published form comparison. His previous best at Mont Choisy was 36th. The December 9 bet365 U.S. top-10 snapshot was +137."
+          "selection": "John Daly / John Daly II",
+          "market": "Outright tournament winner",
+          "book": "Bovada",
+          "odds": 750,
+          "odds_url": "https://lasvegassportsbetting.com/golf/2026-pnc-championship-golf-tournament-odds/",
+          "analysis": "The same pairing won in 2021 and finished top eight in each of the next four editions, including tied second with consecutive 59s in 2025. John Sr.’s recent withdrawals reduce confidence. The price requires 11.8% to break even."
+        },
+        {
+          "rank": 2,
+          "selection": "Stewart Cink / Connor Cink",
+          "market": "Outright tournament winner",
+          "book": "Bovada",
+          "odds": 475,
+          "odds_url": "https://lasvegassportsbetting.com/golf/2026-pnc-championship-golf-tournament-odds/",
+          "analysis": "Won together in 2013 and shot 63–61 for tied eighth in 2024. Stewart won the November Charles Schwab Cup Championship. The stronger recent pro form comes at a shorter price that requires 17.4% to break even."
         },
         {
           "rank": 3,
-          "selection": "Antoine Rozner",
-          "market": "Top 20 including ties",
-          "book": "bet365",
-          "odds": -110,
-          "odds_url": "https://news.bet365.com/en-us/article/2026-mauritius-open-betting-odds/2026120718302781681",
-          "analysis": "Rozner won at 19 under and averaged 69.17 strokes across six recorded rounds at Mont Choisy. He also missed the cut on his other visit, so the top-20 finish offers more room for scoring variance. The December 9 bet365 U.S. snapshot was -110."
+          "selection": "Vijay Singh / Qass Singh",
+          "market": "Outright tournament winner",
+          "book": "Bovada",
+          "odds": 900,
+          "odds_url": "https://lasvegassportsbetting.com/golf/2026-pnc-championship-golf-tournament-odds/",
+          "analysis": "Won this event together at 26 under in 2022, and Vijay won the October SAS Championship. The established scramble pairing is a longer-priced lean with a 10.0% break-even threshold. Current partner scoring data are limited."
         }
       ]
-    },
-    {
-      "sport": "PGA",
-      "tournament": "Grant Thornton Invitational",
-      "start_date": "2026-12-11",
-      "end_date": "2026-12-13",
-      "analysis": "Sixteen teams play Tiburón Gold with a Friday scramble, Saturday foursomes and Sunday modified four-ball. The defending champions are listed at 10:45 a.m. Eastern Friday alongside Korda/Brennan, after the 9:00 a.m. opening tee time. Naples forecasts north winds of 10–20 mph for Friday. Pass on scramble leader because comparable team rounds are sparse.",
-      "sources": [
-        {
-          "label": "Rob Bolton, PGA TOUR Power Rankings",
-          "url": "https://www.pgatour.com/article/news/power-rankings/2026/12/07/grant-thornton-invitational-teams-rankings-odds-betting-fantasy-picks"
-        },
-        {
-          "label": "PGA TOUR course and event details",
-          "url": "https://pgatourmedia.pgatourhq.com/tours/2026/pgatour/grantthorntoninvitational"
-        },
-        {
-          "label": "Official Grant Thornton pairings and tee times",
-          "url": "https://grantthorntoninvitational.com/tournament-info/tee-times/"
-        },
-        {
-          "label": "Naples Friday weather",
-          "url": "https://www.wunderground.com/hourly/us/fl/naples/34110/date/2026-12-11"
-        }
-      ],
-      "picks": [
-        {
-          "rank": 2,
-          "selection": "Lauren Coughlin / Andrew Novak",
-          "market": "Top 5 including ties",
-          "book": "bet365",
-          "odds": 130,
-          "odds_url": "https://news.bet365.com/en-us/article/2026-grant-thornton-invitational-betting-odds/2026120722382969922",
-          "analysis": "Coughlin and Novak won at Tiburón by three strokes last year and both won individually in 2026. Coughlin’s 4–0 Solheim Cup foursomes record supports her fit for Saturday. PGA TOUR’s Rob Bolton ranks this team fourth and Korda/Brennan first. The December 9 bet365 U.S. top-five snapshot improved from +120 to +130. Limited comparable rounds leave this a research lean."
-        }
-      ]
-    },
-    {
-      "sport": "PGA",
-      "tournament": "PGA TOUR Q-School",
-      "start_date": "2026-12-10",
-      "end_date": "2026-12-13",
-      "analysis": "Pass. The published first tee times are 8:15 a.m. Eastern Thursday across Dye’s Valley and Sawgrass Country Club. Both are par 70. Dye’s Valley’s published TPC rating is 74.0 with slope 134, and the three latest winning scores range from 9 to 15 under. Max McGreevy gained 0.707 strokes per round over his last five starts versus 0.260 for the season. His +1600 bet365 UK outright needs 5.9% to break even. The two-course field comparison is too thin to support that price.",
-      "sources": [
-        {
-          "label": "PGA TOUR player stats",
-          "url": "https://www.pgatour.com/article/news/betting-profile/2026/pga-tour-q-school-presented-by-korn-ferry/max-mcgreevy-pga-tour-betting-profile-pga-tour-q-school-presented-by-korn-ferry-2026"
-        },
-        {
-          "label": "USGA course rating",
-          "url": "https://ncrdb.usga.org/courseTeeInfo?CourseID=10754"
-        },
-        {
-          "label": "bet365 UK outright snapshot",
-          "url": "https://news.bet365.com/en-gb/article/pga-tour-q-school-odds/2026120815321150571"
-        },
-        {
-          "label": "PGA TOUR official tee times",
-          "url": "https://www.pgatour.com/tournaments/2026/pga-tour-q-school-presented-by-korn-ferry/R2026088/tee-times"
-        },
-        {
-          "label": "PGA TOUR course and scoring history",
-          "url": "https://www.pgatour.com/article/news/latest/2026/12/08/pga-tour-q-school-presented-by-korn-ferry-facts-and-figures-dyes-valley-course-ponte-vedra-beach-florida-2026"
-        }
-      ],
-      "picks": []
     }
   ]
 }
