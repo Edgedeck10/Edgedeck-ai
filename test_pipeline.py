@@ -211,6 +211,29 @@ class KickoffWeatherRegression(unittest.TestCase):
    self.assertEqual(weather.market_factors('Passing yards',game['weather']),(1,1))
 
 
+class NBAAvailabilityRegression(unittest.TestCase):
+ def test_official_report_is_fixture_scoped_and_preserves_newer_status(self):
+  for eid,tid,pid in [('NBA:401910117','2','3078576'),('NBA:401910122','6','4278078')]:
+   fixture={'id':eid,'sport':'NBA','home':{'id':tid},'away':{'id':'99'}}
+   previous={'status':'Day-To-Day','updated':'2026-12-15T21:38Z'}
+   probable={'status':'Day-To-Day','updated':'2026-12-16T15:00Z'}
+   rows={pid:previous,'other':probable}
+   p.reconcile_nba_report(fixture,rows)
+   self.assertEqual(rows[pid]['status'],'Doubtful')
+   self.assertTrue(p.unavailable(rows[pid]['status']))
+   self.assertEqual(rows[pid]['source_url'],p.NBA_REPORT_URL)
+   self.assertIs(rows['other'],probable)
+   self.assertFalse(p.unavailable(rows['other']['status']))
+   for mismatch in ({**fixture,'id':'NBA:401910131'},
+                    {**fixture,'home':{'id':'98'}}):
+    unchanged={pid:previous}
+    p.reconcile_nba_report(mismatch,unchanged)
+    self.assertIs(unchanged[pid],previous)
+   newer={'status':'Available','updated':'2026-12-16T23:45Z'}
+   changed={pid:newer}
+   p.reconcile_nba_report(fixture,changed)
+   self.assertIs(changed[pid],newer)
+
 class FootballAvailabilityRegression(unittest.TestCase):
  def test_confirmed_sunday_inactives_override_stale_report_for_one_game_only(self):
   cases=[

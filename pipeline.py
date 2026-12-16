@@ -422,6 +422,24 @@ def injury_date(value):
  parsed=iso(value)
  return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
 
+# League report evidence applies to these fixtures only, not the next game.
+NBA_REPORT_UPDATE='2026-12-16T15:45Z'
+NBA_REPORT_URL='https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-16_10_45AM.pdf'
+NBA_REPORT_ROWS={
+ 'NBA:401910117':('2','3078576','Derrick White','G','Doubtful','Rest'),
+ 'NBA:401910122':('6','4278078','P.J. Washington','F','Doubtful','Left fourth finger sprain'),
+}
+
+def reconcile_nba_report(fixture, by_player):
+ if fixture.get('sport')!='NBA' or fixture.get('id') not in NBA_REPORT_ROWS:return
+ tid,pid,name,position,status,detail=NBA_REPORT_ROWS[fixture['id']]
+ if tid not in {str(fixture[side]['id']) for side in ('home','away')}:return
+ prior=by_player.get(pid,{})
+ if injury_date(prior.get('updated'))>injury_date(NBA_REPORT_UPDATE):return
+ by_player[pid]={'player_id':pid,'player':name,'team_id':tid,'position':position,
+  'status':status,'detail':detail,'updated':NBA_REPORT_UPDATE,'event_id':fixture['id'],
+  'source_url':NBA_REPORT_URL}
+
 def collect_availability(future):
  # A league-wide injury feed covers reserves omitted from individual game previews.
  def league_injuries(sport):
@@ -454,6 +472,7 @@ def collect_availability(future):
     parsons.update(status='Questionable',updated='2026-11-24T19:25Z')
    parsons.update(position='EDGE',detail='Activated from PUP; game status and snap count may differ',source_url='https://www.packers.com/news/packers-activate-micah-parsons-off-pup-nov-24-2026')
    by_player['4361423']=parsons
+  reconcile_nba_report(e,by_player)
   all_rows.extend(by_player.values())
  return all_rows
 
