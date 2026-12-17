@@ -394,7 +394,7 @@ def parse_box(d,e):
  return list(merged.values())
 def unavailable(status):
  status=re.sub(r'[^a-z]+',' ',str(status).lower()).strip()
- return status in {'out','doubtful','inactive','released','not on current roster','ir','pup','suspended','suspension','reserve injured'} or any(
+ return status in {'out','doubtful','inactive','eligibility unresolved','released','not on current roster','ir','pup','suspended','suspension','reserve injured'} or any(
   term in status for term in ('injured reserve','physically unable','reserve pup','injury reserve','out for season'))
 
 def injury_rows(d,e):
@@ -493,6 +493,35 @@ def football_roster(data):
  # A truncated or one-sided roster cannot establish that a player is gone.
  return {'players':players,'statuses':statuses,'complete':{'offense','defense'}<=tags and active_count>=40}
 
+# Fixture-specific checks against the official December 16 CFP availability
+# report, separate eligibility statement, and Miami roster.
+CFP_REPORT='https://collegefootballplayoff.com/sports/2026/12/8/reports'
+CFP_ELIGIBILITY='https://collegefootballplayoff.com/news/2026/12/16/student-athlete-eligibility'
+CFP_QB_STATUS='Eligibility unresolved'
+CFP_QB_FLAG='Texas Tech QB eligibility unresolved; team forecast does not model a replacement or a forfeit.'
+CFP_KNOWN_STATUSES={
+ ('NCAAF:401874296','2633'):[
+  ('5158973','Faizon Brandon','QB','Out','Season-ending injury; CFP report',CFP_REPORT),
+  ('5079580','Mike Matthews','WR','Out','Official CFP availability report',CFP_REPORT),
+  ('5141598','Daune Morris','RB','Out','Official CFP availability report',CFP_REPORT),
+ ],
+ ('NCAAF:401874298','2641'):[
+  ('4773919','Thomas Castellanos','QB',CFP_QB_STATUS,
+   'CFP says currently ineligible; participation not confirmed',CFP_ELIGIBILITY),
+ ],
+}
+
+def cfp_roster_verified(fixture, team_id, player_id):
+ return (fixture.get('id'),str(team_id),player_id)==('NCAAF:401874298','2390','5159175')
+
+def cfp_team_projection(row, statuses):
+ # Research can show the existing team estimate, but it is not a firm pick
+ # while a starting QB may play, sit out, or trigger a forfeit.
+ if not row.get('player_id') and any(r['status']==CFP_QB_STATUS for r in statuses):
+  row['flags']=list(row.get('flags') or [])+[CFP_QB_FLAG]
+  row['availability_uncertain']=True
+ return row
+
 def reconcile_football_availability(events, fixture, boxes, statuses):
  by_player={(r['team_id'],r['player_id']):r for r in statuses}
  for side in ('home','away'):
@@ -503,14 +532,27 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
   for pid,(name,position,status) in roster.get('statuses',{}).items():
    if not unavailable(by_player.get((tid,pid),{}).get('status')):
     record(pid,name,position,status,'Current ESPN team roster designation')
+  known_roster='5159175'
+  if cfp_roster_verified(fixture,tid,known_roster):
+   if fixture.get('roster_ids') and known_roster not in fixture['roster_ids']:
+    fixture['roster_ids']=[*fixture['roster_ids'],known_roster]
+   prior=by_player.get((tid,known_roster),{})
+   if not prior or prior.get('status')=='Not on current roster':
+    record(known_roster,'Malachi Toney','WR','Not listed',
+           'Official Miami roster confirms membership; not listed on initial CFP report',
+           'https://miamihurricanes.com/sports/football/roster')
   if roster.get('complete'):
    for game in team_past(events,fixture,tid)[-4:]:
     for row in boxes.get(game['id'],[]):
      pid=row['player_id']
      if not pid or row['team_id']!=tid or pid in roster['players']:continue
+     if str(pid).startswith('-') and row.get('player','').strip().lower()=='team':continue
+     if cfp_roster_verified(fixture,tid,pid):continue
      if not unavailable(by_player.get((tid,pid),{}).get('status')):
       record(pid,row['player'],row.get('position') or '', 'Not on current roster',
         'Recent contributor missing from the verified team roster')
+  if fixture.get('sport')=='NCAAF':
+   for entry in CFP_KNOWN_STATUSES.get((fixture['id'],str(tid)),[]):record(*entry)
   # Gameday inactives are fixture-specific, not a designation for the next game.
   if fixture['id']=='NFL:401873117' and tid=='8':
    record('4429795','Jahmyr Gibbs','RB','Inactive','Ankle; official gameday inactive',
@@ -543,6 +585,7 @@ def injury_impact(events, fixture, boxes, statuses):
   effects=[]
   for row in statuses:
    if row['team_id']!=team['id'] or not unavailable(row['status']):continue
+   if row['status']==CFP_QB_STATUS:continue  # Not a confirmed absence or quantified scenario.
    pid=row['player_id']
    present=[(score,players[pid]) for score,players in games if pid in players and
             any(players[pid].get(key,0) for key in ('Targets','Carries','Pass attempts','Receiving yards'))]
@@ -1132,7 +1175,7 @@ def main():
    rows+=ucl_rows(events,e,history,reviewed_ucl.get(e['espn_id']))
    continue
   e['availability_impact']=injury_impact(events,e,prediction_box,statuses[e['id']])
-  rows+=team_rows(events,e,history)
+  rows.extend(cfp_team_projection(r,statuses[e['id']]) for r in team_rows(events,e,history))
   if e['sport'] in SOCCER_SPORTS:
    rows+=soccer_half_rows(events,e)
    rows+=soccer_prop_rows(events,e,prediction_box,statuses[e['id']])
@@ -1141,11 +1184,12 @@ def main():
  learning=ai_record.calibration(ai_ledger,NOW.isoformat(),model_for)
  for row in rows:
   if row['market']!=SOCCER_HALF and 'soccer_prop_rate' not in row and not row.get('ucl_reviewed'):ai_record.apply(row,learning)
+  if row.get('availability_uncertain'):row['qualified']=False
  by_event=defaultdict(list)
  for row in rows:by_event[row['event_id']].append(row)
  current_ai={}
  for fixture in future:
-  chosen=ai_record.choose(by_event[fixture['id']])
+  chosen=ai_record.choose([r for r in by_event[fixture['id']] if not r.get('availability_uncertain')])
   if uses_current_ai(fixture):current_ai[fixture['id']]=chosen
   prior=[r for r in ai_ledger if r['event_id']==fixture['id']]
   if len(prior)>=10:continue

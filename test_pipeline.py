@@ -234,6 +234,46 @@ class NBAAvailabilityRegression(unittest.TestCase):
    p.reconcile_nba_report(fixture,changed)
    self.assertIs(changed[pid],newer)
 
+class CFPAvailabilityRegression(unittest.TestCase):
+ def test_confirmed_absences_apply_to_tennessee_fixture_only(self):
+  game={'id':'NCAAF:401874296','sport':'NCAAF','home':{'id':'2633'},'away':{'id':'2294'}}
+  rows=p.reconcile_football_availability({},game,{},[])
+  self.assertEqual({r['player_id'] for r in rows if p.unavailable(r['status'])},
+                   {'5158973','5079580','5141598'})
+  for other in ({**game,'id':'NCAAF:other'},{**game,'home':{'id':'x'}},{**game,'sport':'NFL'}):
+   self.assertEqual(p.reconcile_football_availability({},other,{},[]),[])
+
+ def test_eligibility_holds_qb_and_team_pick_without_quantifying_absence(self):
+  game={'id':'NCAAF:401874298','sport':'NCAAF','start':'2026-12-20T00:30Z',
+        'home':{'id':'2390'},'away':{'id':'2641'},'roster_ids':['x']}
+  rows=p.reconcile_football_availability({},game,{},[])
+  by_id={r['player_id']:r for r in rows}
+  self.assertEqual(by_id['4773919']['status'],p.CFP_QB_STATUS)
+  self.assertTrue(p.unavailable(by_id['4773919']['status']))
+  self.assertIn('5159175',game['roster_ids'])
+  self.assertEqual(by_id['5159175']['status'],'Not listed')
+  self.assertEqual(p.injury_impact({},game,{},rows)['away']['players'],[])
+  self.assertTrue(p.cfp_team_projection({},rows)['availability_uncertain'])
+  self.assertNotIn('availability_uncertain',p.cfp_team_projection({'player_id':'x'},rows))
+  self.assertNotIn('availability_uncertain',p.cfp_team_projection({},[]))
+
+ def test_roster_confirmation_does_not_clear_an_actual_injury(self):
+  game={'id':'NCAAF:401874298','sport':'NCAAF','start':'2026-12-20T00:30Z',
+        'home':{'id':'2390'},'away':{'id':'2641'},'roster_ids':['x'],
+        'football_rosters':{'2390':{'complete':True,'players':{},'statuses':{}}}}
+  past={'id':'past','sport':'NCAAF','start':'2026-12-02T00:00Z','final':True,
+        'home':{'id':'2390'},'away':{'id':'x'}}
+  boxes={'past':[{'player_id':'-1','player':'Team','team_id':'2390'},
+                 {'player_id':'5159175','player':'Malachi Toney','team_id':'2390'},
+                 {'player_id':'123','player':'A Person','team_id':'2390'}]}
+  rows=p.reconcile_football_availability({'past':past},game,boxes,[
+    {'player_id':'5159175','team_id':'2390','status':'Questionable'}])
+  outcomes={r['player_id']:r['status'] for r in rows}
+  self.assertNotIn('-1',outcomes)
+  self.assertEqual(outcomes['5159175'],'Questionable')
+  self.assertEqual(outcomes['123'],'Not on current roster')
+  self.assertIn('-1',[r['player_id'] for r in boxes['past']])
+
 class FootballAvailabilityRegression(unittest.TestCase):
  def test_confirmed_sunday_inactives_override_stale_report_for_one_game_only(self):
   cases=[
