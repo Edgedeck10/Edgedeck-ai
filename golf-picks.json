@@ -6,7 +6,7 @@
       "tournament": "PNC Championship",
       "start_date": "2026-12-19",
       "end_date": "2026-12-20",
-      "analysis": "The PGA TOUR lists 20 family pairings for a 36-hole scramble at Orlando’s Ritz-Carlton Golf Club, par 72 and 7,086 yards. Saturday competition tee times were unverified at this check. Matt Kuchar returns with Carson after winning with Cameron. The available forecast points to stronger winds Sunday, with gusts around 25 mph. I weighted results for the same pair in this format and recent professional form. Incomplete partner ratings and the short format support qualitative rankings only. Prices are the December 14 Bovada snapshot. Verified quotes were limited to outrights.",
+      "analysis": "The PGA TOUR lists 20 family pairings for a 36-hole scramble at Orlando’s Ritz-Carlton Golf Club, par 72 and 7,086 yards. Saturday competition tee times were unverified at this check. Matt Kuchar returns with Carson after winning with Cameron. The available forecast points to stronger winds Sunday, with gusts around 25 mph. I weighted results for the same pair in this format and recent professional form. Incomplete partner ratings and the short format support qualitative rankings only. The outright prices below are archival examples from a December 14 LVSB article quoting Bovada. They are not current offers or verified Indiana prices. Break-even is the win rate the quoted price would require, not a model forecast. These are team research notes, not betting recommendations.",
       "sources": [
         {
           "label": "PGA TOUR Staff field and format",
@@ -25,7 +25,7 @@
           "url": "https://www.golfinthecosmos.com/pages/2026-pnc-championship"
         },
         {
-          "label": "Bovada odds snapshot via LVSB",
+          "label": "Dec. 14 LVSB article quoting Bovada",
           "url": "https://lasvegassportsbetting.com/golf/2026-pnc-championship-golf-tournament-odds/"
         }
       ],
@@ -34,7 +34,7 @@
           "rank": 1,
           "selection": "John Daly / John Daly II",
           "market": "Outright tournament winner",
-          "book": "Bovada",
+          "book": "Bovada via LVSB (Dec. 14 archive)",
           "odds": 750,
           "odds_url": "https://lasvegassportsbetting.com/golf/2026-pnc-championship-golf-tournament-odds/",
           "analysis": "The same pairing won in 2021 and finished top eight in each of the next four editions, including tied second with consecutive 59s in 2025. John Sr.’s recent withdrawals reduce confidence. The price requires 11.8% to break even."
@@ -43,19 +43,19 @@
           "rank": 2,
           "selection": "Stewart Cink / Connor Cink",
           "market": "Outright tournament winner",
-          "book": "Bovada",
+          "book": "Bovada via LVSB (Dec. 14 archive)",
           "odds": 475,
           "odds_url": "https://lasvegassportsbetting.com/golf/2026-pnc-championship-golf-tournament-odds/",
-          "analysis": "Won together in 2013 and shot 63–61 for tied eighth in 2024. Stewart won the November Charles Schwab Cup Championship. The stronger recent pro form comes at a shorter price that requires 17.4% to break even."
+          "analysis": "Won together in 2013 and shot 63–61 for tied eighth in 2024. Stewart won the November Charles Schwab Cup Championship. The archived price was shorter and would require 17.4% to break even."
         },
         {
           "rank": 3,
           "selection": "Vijay Singh / Qass Singh",
           "market": "Outright tournament winner",
-          "book": "Bovada",
+          "book": "Bovada via LVSB (Dec. 14 archive)",
           "odds": 900,
           "odds_url": "https://lasvegassportsbetting.com/golf/2026-pnc-championship-golf-tournament-odds/",
-          "analysis": "Won this event together at 26 under in 2022, and Vijay won the October SAS Championship. The established scramble pairing is a longer-priced lean with a 10.0% break-even threshold. Current partner scoring data are limited."
+          "analysis": "Won this event together at 26 under in 2022, and Vijay won the October SAS Championship. The archived price for this established pairing implies a 10.0% break-even threshold. Current partner scoring data are limited."
         }
       ]
     }
