@@ -243,19 +243,34 @@ class CFPAvailabilityRegression(unittest.TestCase):
   for other in ({**game,'id':'NCAAF:other'},{**game,'home':{'id':'x'}},{**game,'sport':'NFL'}):
    self.assertEqual(p.reconcile_football_availability({},other,{},[]),[])
 
- def test_eligibility_holds_qb_and_team_pick_without_quantifying_absence(self):
-  game={'id':'NCAAF:401874298','sport':'NCAAF','start':'2026-12-20T00:30Z',
-        'home':{'id':'2390'},'away':{'id':'2641'},'roster_ids':['x']}
+ def test_restored_eligibility_is_not_confirmed_workload(self):
+  game={'id':p.TT_CFP_FIXTURE,'sport':'NCAAF','start':'2026-12-20T00:30Z',
+        'home':{'id':'2390'},'away':{'id':p.TT_TEAM},'roster_ids':['x'],
+        'football_rosters':{p.TT_TEAM:{'complete':True,'players':{},'statuses':{}}}}
   rows=p.reconcile_football_availability({},game,{},[])
   by_id={r['player_id']:r for r in rows}
-  self.assertEqual(by_id['4773919']['status'],p.CFP_QB_STATUS)
-  self.assertTrue(p.unavailable(by_id['4773919']['status']))
-  self.assertIn('5159175',game['roster_ids'])
+  self.assertEqual(by_id['4773919']['status'],p.TT_QB_STATUS)
+  self.assertEqual(by_id['4773919']['source_url'],p.TT_ELIGIBILITY)
+  self.assertFalse(p.unavailable(by_id['4773919']['status']))
   self.assertEqual(by_id['5159175']['status'],'Not listed')
+  self.assertEqual(by_id['5086393']['status'],'Not listed')
+  self.assertTrue(p.player_roster_eligible(game,p.TT_TEAM,'5086393'))
   self.assertEqual(p.injury_impact({},game,{},rows)['away']['players'],[])
-  self.assertTrue(p.cfp_team_projection({},rows)['availability_uncertain'])
-  self.assertNotIn('availability_uncertain',p.cfp_team_projection({'player_id':'x'},rows))
-  self.assertNotIn('availability_uncertain',p.cfp_team_projection({},[]))
+  for pid in ('4773919','5126468'):
+   self.assertTrue(p.cfp_workload_unconfirmed(game,p.TT_TEAM,pid))
+   self.assertFalse(p.cfp_workload_unconfirmed(dict(game,id='NCAAF:other'),p.TT_TEAM,pid))
+  self.assertFalse(p.cfp_workload_unconfirmed(game,p.TT_TEAM,'5086393'))
+  self.assertTrue(p.cfp_team_projection({'event_id':game['id']})['availability_uncertain'])
+  self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':game['id'],'player_id':'x'}))
+  self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':'other'}))
+  prior={**by_id['5086393'],'status':'Out'}
+  self.assertIn(prior,p.reconcile_football_availability({},game,{},[prior]))
+  with patch.object(p,'TT_CONFIRMED_STARTER','4773919'):
+   self.assertFalse(p.cfp_workload_unconfirmed(game,p.TT_TEAM,'4773919'))
+   self.assertTrue(p.cfp_workload_unconfirmed(game,p.TT_TEAM,'5126468'))
+   self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':game['id']}))
+   out_qb={'player_id':'4773919','status':'Out'}
+   self.assertTrue(p.cfp_team_projection({'event_id':game['id']},[out_qb])['availability_uncertain'])
 
  def test_indiana_roster_correction_prevents_false_scoring_penalty(self):
   tid,pid='84','4695867'

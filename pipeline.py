@@ -496,18 +496,19 @@ def football_roster(data):
 # Fixture-specific checks against the official December 16 CFP availability
 # report, separate eligibility statement, and Miami roster.
 CFP_REPORT='https://collegefootballplayoff.com/sports/2026/12/8/reports'
-CFP_ELIGIBILITY='https://collegefootballplayoff.com/news/2026/12/16/student-athlete-eligibility'
-CFP_QB_STATUS='Eligibility unresolved'
-CFP_QB_FLAG='Texas Tech QB eligibility unresolved; team forecast does not model a replacement or a forfeit.'
+TT_CFP_FIXTURE='NCAAF:401874298'
+TT_TEAM='2641'
+TT_QBS={'4773919','5126468'}
+TT_CONFIRMED_STARTER=None  # Await the final game-day availability and starting role.
+TT_ELIGIBILITY='https://texastech.com/news/2026/12/17/football-kirby-hocutt-statement-on-thomas-castellanos'
+TT_DEPTH_CHART='https://texastech.com/documents/download/2026/12/14/2026_Texas_Tech_Game_Notes_-_GM14_-_Miami.pdf#page=31'
+TT_QB_STATUS='Workload unconfirmed'
+TT_QB_FLAG='Texas Tech confirms Castellanos is eligible; game-day quarterback workload is not confirmed. Team estimates are research only.'
 CFP_KNOWN_STATUSES={
  ('NCAAF:401874296','2633'):[
   ('5158973','Faizon Brandon','QB','Out','Season-ending injury; CFP report',CFP_REPORT),
   ('5079580','Mike Matthews','WR','Out','Official CFP availability report',CFP_REPORT),
   ('5141598','Daune Morris','RB','Out','Official CFP availability report',CFP_REPORT),
- ],
- ('NCAAF:401874298','2641'):[
-  ('4773919','Thomas Castellanos','QB',CFP_QB_STATUS,
-   'CFP says currently ineligible; participation not confirmed',CFP_ELIGIBILITY),
  ],
 }
 
@@ -525,6 +526,10 @@ FOOTBALL_ROSTER_EVIDENCE={
   ('4695867','Grant Wilson','QB','Official Indiana game notes confirm roster membership',
    'https://static.iuhoosiers.com/custompages/PDF/fb/2026/26-12-18-Notes_at_BYU.pdf#page=26'),
  ],
+ (TT_CFP_FIXTURE,TT_TEAM):[
+  ('4773919','Thomas Castellanos','QB','Texas Tech confirms eligibility restored by court order; eligibility does not establish workload',TT_ELIGIBILITY),
+  ('5086393',"J'Koby Williams",'RB','Texas Tech’s official playoff depth chart confirms roster membership',TT_DEPTH_CHART),
+ ],
  ('NCAAF:401874298','2390'):[
   ('5159175','Malachi Toney','WR','Official Miami roster confirms membership',
    'https://miamihurricanes.com/sports/football/roster'),
@@ -540,7 +545,9 @@ def football_roster_verified(fixture,team_id,player_id):
 
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
- return (fixture.get('id'),str(team_id),player_id)==('NCAAF:401874295','84','4695867')
+ identity=(fixture.get('id'),str(team_id),player_id)
+ return identity==('NCAAF:401874295','84','4695867') or (
+    identity[:2]==(TT_CFP_FIXTURE,TT_TEAM) and player_id in TT_QBS and player_id!=TT_CONFIRMED_STARTER)
 
 def player_roster_eligible(fixture,team_id,player_id):
  if football_roster_verified(fixture,team_id,player_id):return True
@@ -548,11 +555,11 @@ def player_roster_eligible(fixture,team_id,player_id):
  current=fixture.get('football_rosters',{}).get(team_id,{})
  return not current.get('complete') or player_id in current['players']
 
-def cfp_team_projection(row, statuses):
- # Research can show the existing team estimate, but it is not a firm pick
- # while a starting QB may play, sit out, or trigger a forfeit.
- if not row.get('player_id') and any(r['status']==CFP_QB_STATUS for r in statuses):
-  row['flags']=list(row.get('flags') or [])+[CFP_QB_FLAG]
+def cfp_team_projection(row,statuses=()):
+ if (row.get('event_id')==TT_CFP_FIXTURE and not row.get('player_id') and (
+     TT_CONFIRMED_STARTER is None or any(
+     r.get('player_id')==TT_CONFIRMED_STARTER and unavailable(r.get('status')) for r in statuses))):
+  row['flags']=list(row.get('flags') or [])+[TT_QB_FLAG]
   row['availability_uncertain']=True
  return row
 
@@ -572,7 +579,8 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
     fixture['roster_ids']=[*fixture['roster_ids'],pid]
    prior=by_player.get((tid,pid),{})
    if not prior or prior.get('status')=='Not on current roster':
-    record(pid,name,position,'Not listed',detail,source)
+    status=TT_QB_STATUS if pid=='4773919' and cfp_workload_unconfirmed(fixture,tid,pid) else 'Not listed'
+    record(pid,name,position,status,detail,source)
   if roster.get('complete'):
    for game in team_past(events,fixture,tid)[-4:]:
     for row in boxes.get(game['id'],[]):
@@ -617,7 +625,6 @@ def injury_impact(events, fixture, boxes, statuses):
   effects=[]
   for row in statuses:
    if row['team_id']!=team['id'] or not unavailable(row['status']):continue
-   if row['status']==CFP_QB_STATUS:continue  # Not a confirmed absence or quantified scenario.
    pid=row['player_id']
    present=[(score,players[pid]) for score,players in games if pid in players and
             any(players[pid].get(key,0) for key in ('Targets','Carries','Pass attempts','Receiving yards'))]
