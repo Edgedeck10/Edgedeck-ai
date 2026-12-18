@@ -511,8 +511,34 @@ CFP_KNOWN_STATUSES={
  ],
 }
 
-def cfp_roster_verified(fixture, team_id, player_id):
- return (fixture.get('id'),str(team_id),player_id)==('NCAAF:401874298','2390','5159175')
+# Verified membership is not a starting assignment or an availability report.
+CFP_ROSTER_EVIDENCE={
+ ('NCAAF:401874295','84'):[
+  ('4695867','Grant Wilson','QB','Official Indiana game notes confirm roster membership',
+   'https://static.iuhoosiers.com/custompages/PDF/fb/2026/26-12-18-Notes_at_BYU.pdf#page=26'),
+ ],
+ ('NCAAF:401874298','2390'):[
+  ('5159175','Malachi Toney','WR','Official Miami roster confirms membership',
+   'https://miamihurricanes.com/sports/football/roster'),
+ ],
+}
+
+def cfp_roster_evidence(fixture,team_id):
+ if fixture.get('sport')!='NCAAF':return ()
+ return CFP_ROSTER_EVIDENCE.get((fixture.get('id'),str(team_id)),())
+
+def cfp_roster_verified(fixture,team_id,player_id):
+ return any(pid==player_id for pid,*_ in cfp_roster_evidence(fixture,team_id))
+
+def cfp_workload_unconfirmed(fixture,team_id,player_id):
+ # Do not turn backup QB roster evidence into a prop based on past starts.
+ return (fixture.get('id'),str(team_id),player_id)==('NCAAF:401874295','84','4695867')
+
+def player_roster_eligible(fixture,team_id,player_id):
+ if cfp_roster_verified(fixture,team_id,player_id):return True
+ if fixture.get('roster_ids') and player_id not in fixture['roster_ids']:return False
+ current=fixture.get('football_rosters',{}).get(team_id,{})
+ return not current.get('complete') or player_id in current['players']
 
 def cfp_team_projection(row, statuses):
  # Research can show the existing team estimate, but it is not a firm pick
@@ -530,17 +556,15 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    by_player[tid,pid]={'player_id':pid,'player':name,'position':position,'team_id':tid,
      'status':status,'detail':detail,'event_id':fixture['id'],'source_url':source}
   for pid,(name,position,status) in roster.get('statuses',{}).items():
-   if not unavailable(by_player.get((tid,pid),{}).get('status')):
+   existing=by_player.get((tid,pid),{}).get('status')
+   if not unavailable(existing) or (existing=='Not on current roster' and status!=existing):
     record(pid,name,position,status,'Current ESPN team roster designation')
-  known_roster='5159175'
-  if cfp_roster_verified(fixture,tid,known_roster):
-   if fixture.get('roster_ids') and known_roster not in fixture['roster_ids']:
-    fixture['roster_ids']=[*fixture['roster_ids'],known_roster]
-   prior=by_player.get((tid,known_roster),{})
+  for pid,name,position,detail,source in cfp_roster_evidence(fixture,tid):
+   if fixture.get('roster_ids') and pid not in fixture['roster_ids']:
+    fixture['roster_ids']=[*fixture['roster_ids'],pid]
+   prior=by_player.get((tid,pid),{})
    if not prior or prior.get('status')=='Not on current roster':
-    record(known_roster,'Malachi Toney','WR','Not listed',
-           'Official Miami roster confirms membership; not listed on initial CFP report',
-           'https://miamihurricanes.com/sports/football/roster')
+    record(pid,name,position,'Not listed',detail,source)
   if roster.get('complete'):
    for game in team_past(events,fixture,tid)[-4:]:
     for row in boxes.get(game['id'],[]):
@@ -726,7 +750,7 @@ def anytime_touchdowns(events, fixture, boxes, injuries, first_scores=None):
   if not total_touches:continue
   for pid,x in usage.items():
    status=statuses.get(pid,'Not listed')
-   if unavailable(status) or x['last_seen']>1 or x['games']<2 or not x['touches']:continue
+   if unavailable(status) or cfp_workload_unconfirmed(fixture,team['id'],pid) or x['last_seen']>1 or x['games']<2 or not x['touches']:continue
    share=(x['tds']+8*x['touches']/total_touches)/(total_td+8)
    if status.strip().lower() in {'questionable','game time decision'}:share*=.85
    rate=scoring*share
@@ -900,9 +924,8 @@ def player_rows(events,e,box,injuries,history):
   games.sort(key=lambda x:x['start']);latest=games[-1]
   if latest['team_id'] not in tidset or (NOW-iso(latest['start'])).days>45:continue
   # Most recent team is the best public-boxscore evidence, current roster gate supplied when available.
-  if e.get('roster_ids') and pid not in e['roster_ids']:continue
-  current=e.get('football_rosters',{}).get(latest['team_id'],{})
-  if current.get('complete') and pid not in current['players']:continue
+  if not player_roster_eligible(e,latest['team_id'],pid):continue
+  if cfp_workload_unconfirmed(e,latest['team_id'],pid):continue
   status=inj.get(pid,{}).get('status','Not listed')
   if unavailable(status):continue
   recent=games[-25:];sid='home' if latest['team_id']==e['home']['id'] else 'away';mu_team,ctx=team_factors(events,e,sid)

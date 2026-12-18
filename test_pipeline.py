@@ -257,6 +257,34 @@ class CFPAvailabilityRegression(unittest.TestCase):
   self.assertNotIn('availability_uncertain',p.cfp_team_projection({'player_id':'x'},rows))
   self.assertNotIn('availability_uncertain',p.cfp_team_projection({},[]))
 
+ def test_indiana_roster_correction_prevents_false_scoring_penalty(self):
+  tid,pid='84','4695867'
+  game={'id':'NCAAF:401874295','sport':'NCAAF','home':{'id':'252'},'away':{'id':tid},
+        'start':'2026-12-19T01:00Z','roster_ids':['other'],
+        'football_rosters':{tid:{'complete':True,'players':{'other':'Other'},'statuses':{}}}}
+  events={};boxes={}
+  for i in range(6):
+   eid=f'past-{i}'
+   events[eid]={'id':eid,'sport':'NCAAF','start':f'2026-11-{i+1:02}T00:00Z','final':True,
+                'away':{'id':tid,'score':30 if i>=3 else 10},'home':{'id':'opponent'}}
+   boxes[eid]=[{'player_id':'other','player':'Other','team_id':tid,'stats':{'Pass attempts':15}}]
+   if i>=3:
+    boxes[eid].append({'player_id':pid,'player':'Grant Wilson','team_id':tid,'stats':{'Pass attempts':10}})
+  original={**game,'id':'NCAAF:another'}
+  inferred=p.reconcile_football_availability(events,original,boxes,[])
+  self.assertLess(p.injury_impact(events,original,boxes,inferred)['away']['points'],0)
+  self.assertFalse(p.player_roster_eligible(original,tid,pid))
+  self.assertFalse(p.player_roster_eligible(game,'252',pid))
+  self.assertTrue(p.player_roster_eligible(game,tid,pid))
+  rows=p.reconcile_football_availability(events,game,boxes,[])
+  impact=p.injury_impact(events,game,boxes,rows)['away']
+  self.assertEqual([(r['player_id'],r['status']) for r in rows],[(pid,'Not listed')])
+  self.assertEqual(impact['points'],0)
+  self.assertIsNone(impact['confirmed_qb'])
+  self.assertTrue(p.cfp_workload_unconfirmed(game,tid,pid))
+  out={**rows[0],'status':'Out'}
+  self.assertEqual(p.reconcile_football_availability(events,game,boxes,[out]),[out])
+
  def test_roster_confirmation_does_not_clear_an_actual_injury(self):
   game={'id':'NCAAF:401874298','sport':'NCAAF','start':'2026-12-20T00:30Z',
         'home':{'id':'2390'},'away':{'id':'2641'},'roster_ids':['x'],
