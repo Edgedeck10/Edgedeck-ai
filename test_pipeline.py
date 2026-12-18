@@ -243,6 +243,15 @@ class CFPAvailabilityRegression(unittest.TestCase):
   for other in ({**game,'id':'NCAAF:other'},{**game,'home':{'id':'x'}},{**game,'sport':'NFL'}):
    self.assertEqual(p.reconcile_football_availability({},other,{},[]),[])
 
+ def test_cfp_indiana_byu_final_report(self):
+  game={'id':'NCAAF:401874295','sport':'NCAAF','home':{'id':'252'},'away':{'id':'84'}}
+  statuses=p.reconcile_football_availability({},game,{},[])
+  out={r['player_id'] for r in statuses if p.unavailable(r['status'])}
+  self.assertEqual(out,{'4870721','5290926','4878843','4685276','4833364','5130407','5219689','5092203'})
+  self.assertNotIn('4695867',out)
+  self.assertNotIn('4685401',out)
+  self.assertEqual(p.reconcile_football_availability({},dict(game,id='NCAAF:other'),{},[]),[])
+
  def test_restored_eligibility_is_not_confirmed_workload(self):
   game={'id':p.TT_CFP_FIXTURE,'sport':'NCAAF','start':'2026-12-20T00:30Z',
         'home':{'id':'2390'},'away':{'id':p.TT_TEAM},'roster_ids':['x'],
@@ -293,12 +302,12 @@ class CFPAvailabilityRegression(unittest.TestCase):
   self.assertTrue(p.player_roster_eligible(game,tid,pid))
   rows=p.reconcile_football_availability(events,game,boxes,[])
   impact=p.injury_impact(events,game,boxes,rows)['away']
-  self.assertEqual([(r['player_id'],r['status']) for r in rows],[(pid,'Not listed')])
+  self.assertEqual([(r['player_id'],r['status']) for r in rows if r['player_id']==pid],[(pid,'Not listed')])
   self.assertEqual(impact['points'],0)
   self.assertIsNone(impact['confirmed_qb'])
   self.assertTrue(p.cfp_workload_unconfirmed(game,tid,pid))
-  out={**rows[0],'status':'Out'}
-  self.assertEqual(p.reconcile_football_availability(events,game,boxes,[out]),[out])
+  out={**next(r for r in rows if r['player_id']==pid),'status':'Out'}
+  self.assertEqual([r for r in p.reconcile_football_availability(events,game,boxes,[out]) if r['player_id']==pid],[out])
 
  def test_fau_gameday_roster_applies_to_its_bowl_only(self):
   tid,pid='2226','4869991'

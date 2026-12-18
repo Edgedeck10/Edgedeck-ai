@@ -504,7 +504,20 @@ TT_ELIGIBILITY='https://texastech.com/news/2026/12/17/football-kirby-hocutt-stat
 TT_DEPTH_CHART='https://texastech.com/documents/download/2026/12/14/2026_Texas_Tech_Game_Notes_-_GM14_-_Miami.pdf#page=31'
 TT_QB_STATUS='Workload unconfirmed'
 TT_QB_FLAG='Texas Tech confirms Castellanos is eligible; game-day quarterback workload is not confirmed. Team estimates are research only.'
+CFP_FINAL_REPORT='Official CFP game-day report, December 18 at 6:30 p.m. ET'
 CFP_KNOWN_STATUSES={
+ ('NCAAF:401874295','84'):[
+  ('4870721','A.J. Harris','DB','Out',CFP_FINAL_REPORT,CFP_REPORT),
+  ('5290926','Parker Elmore','TE','Out',CFP_FINAL_REPORT,CFP_REPORT),
+  ('4878843','Drew Clausen','LS','Out',CFP_FINAL_REPORT,CFP_REPORT),
+  ('4685276','Joe Brunner','OL','Out',CFP_FINAL_REPORT,CFP_REPORT),
+  ('4833364','Bray Lynch','OL','Out',CFP_FINAL_REPORT,CFP_REPORT),
+ ],
+ ('NCAAF:401874295','252'):[
+  ('5130407','Roger Saleapaga II','TE','Out',CFP_FINAL_REPORT,CFP_REPORT),
+  ('5219689','Sione Moa','RB','Out',CFP_FINAL_REPORT,CFP_REPORT),
+  ('5092203','Bodie Schoonover','DE','Out',CFP_FINAL_REPORT,CFP_REPORT),
+ ],
  ('NCAAF:401874296','2633'):[
   ('5158973','Faizon Brandon','QB','Out','Season-ending injury; CFP report',CFP_REPORT),
   ('5079580','Mike Matthews','WR','Out','Official CFP availability report',CFP_REPORT),
