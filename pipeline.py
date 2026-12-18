@@ -512,7 +512,15 @@ CFP_KNOWN_STATUSES={
 }
 
 # Verified membership is not a starting assignment or an availability report.
-CFP_ROSTER_EVIDENCE={
+FAU_BOWL_ROSTER='https://fausports.com/gameday/football-vs-connecticut/football/3071/roster-14'
+FAU_BOWL_MEMBERSHIP='Florida Atlantic’s official bowl roster confirms membership'
+FOOTBALL_ROSTER_EVIDENCE={
+ ('NCAAF:401874405','2226'):[
+  ('4869991','Caden Veltkamp','QB',FAU_BOWL_MEMBERSHIP,FAU_BOWL_ROSTER),
+  ('5122155','Brady Tillman III','RB',FAU_BOWL_MEMBERSHIP,FAU_BOWL_ROSTER),
+  ('4920163','Kelby Valsin','WR',FAU_BOWL_MEMBERSHIP,FAU_BOWL_ROSTER),
+  ('5151193','Marcus Vinson','TE',FAU_BOWL_MEMBERSHIP,FAU_BOWL_ROSTER),
+ ],
  ('NCAAF:401874295','84'):[
   ('4695867','Grant Wilson','QB','Official Indiana game notes confirm roster membership',
    'https://static.iuhoosiers.com/custompages/PDF/fb/2026/26-12-18-Notes_at_BYU.pdf#page=26'),
@@ -523,19 +531,19 @@ CFP_ROSTER_EVIDENCE={
  ],
 }
 
-def cfp_roster_evidence(fixture,team_id):
+def football_roster_evidence(fixture,team_id):
  if fixture.get('sport')!='NCAAF':return ()
- return CFP_ROSTER_EVIDENCE.get((fixture.get('id'),str(team_id)),())
+ return FOOTBALL_ROSTER_EVIDENCE.get((fixture.get('id'),str(team_id)),())
 
-def cfp_roster_verified(fixture,team_id,player_id):
- return any(pid==player_id for pid,*_ in cfp_roster_evidence(fixture,team_id))
+def football_roster_verified(fixture,team_id,player_id):
+ return any(pid==player_id for pid,*_ in football_roster_evidence(fixture,team_id))
 
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
  return (fixture.get('id'),str(team_id),player_id)==('NCAAF:401874295','84','4695867')
 
 def player_roster_eligible(fixture,team_id,player_id):
- if cfp_roster_verified(fixture,team_id,player_id):return True
+ if football_roster_verified(fixture,team_id,player_id):return True
  if fixture.get('roster_ids') and player_id not in fixture['roster_ids']:return False
  current=fixture.get('football_rosters',{}).get(team_id,{})
  return not current.get('complete') or player_id in current['players']
@@ -559,7 +567,7 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    existing=by_player.get((tid,pid),{}).get('status')
    if not unavailable(existing) or (existing=='Not on current roster' and status!=existing):
     record(pid,name,position,status,'Current ESPN team roster designation')
-  for pid,name,position,detail,source in cfp_roster_evidence(fixture,tid):
+  for pid,name,position,detail,source in football_roster_evidence(fixture,tid):
    if fixture.get('roster_ids') and pid not in fixture['roster_ids']:
     fixture['roster_ids']=[*fixture['roster_ids'],pid]
    prior=by_player.get((tid,pid),{})
@@ -571,7 +579,7 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
      pid=row['player_id']
      if not pid or row['team_id']!=tid or pid in roster['players']:continue
      if str(pid).startswith('-') and row.get('player','').strip().lower()=='team':continue
-     if cfp_roster_verified(fixture,tid,pid):continue
+     if football_roster_verified(fixture,tid,pid):continue
      if not unavailable(by_player.get((tid,pid),{}).get('status')):
       record(pid,row['player'],row.get('position') or '', 'Not on current roster',
         'Recent contributor missing from the verified team roster')

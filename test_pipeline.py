@@ -285,6 +285,20 @@ class CFPAvailabilityRegression(unittest.TestCase):
   out={**rows[0],'status':'Out'}
   self.assertEqual(p.reconcile_football_availability(events,game,boxes,[out]),[out])
 
+ def test_fau_gameday_roster_applies_to_its_bowl_only(self):
+  tid,pid='2226','4869991'
+  game={'id':'NCAAF:401874405','sport':'NCAAF','home':{'id':tid},'away':{'id':'41'},
+        'start':'2026-12-18T16:00Z','roster_ids':['other'],
+        'football_rosters':{tid:{'complete':True,'players':{'other':'Other'},'statuses':{}}}}
+  rows=p.reconcile_football_availability({},game,{},[])
+  self.assertEqual({r['player_id'] for r in rows},{pid,'5122155','4920163','5151193'})
+  self.assertTrue(all(r['status']=='Not listed' for r in rows))
+  self.assertTrue(p.player_roster_eligible(game,tid,pid))
+  self.assertFalse(p.cfp_workload_unconfirmed(game,tid,pid))
+  self.assertEqual(p.reconcile_football_availability({},dict(game,id='NCAAF:other'),{},[]),[])
+  unavailable={**rows[0],'status':'Out'}
+  self.assertEqual(p.reconcile_football_availability({},game,{},[unavailable])[0],unavailable)
+
  def test_roster_confirmation_does_not_clear_an_actual_injury(self):
   game={'id':'NCAAF:401874298','sport':'NCAAF','start':'2026-12-20T00:30Z',
         'home':{'id':'2390'},'away':{'id':'2641'},'roster_ids':['x'],
