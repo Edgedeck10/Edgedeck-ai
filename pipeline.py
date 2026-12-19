@@ -528,7 +528,25 @@ CFP_KNOWN_STATUSES={
 # Verified membership is not a starting assignment or an availability report.
 FAU_BOWL_ROSTER='https://fausports.com/gameday/football-vs-connecticut/football/3071/roster-14'
 FAU_BOWL_MEMBERSHIP='Florida Atlantic’s official bowl roster confirms membership'
+IOWA_CFP_DEPTH='https://storage.googleapis.com/hawkeyesports-prod/2026/12/12/xf7P8PSHKVozqe0L4F54BgCogPDoVLqehc9MNtsb.pdf#page=60'
+BOISE_CFP_ROSTER='https://broncosports.com/sports/football/roster/2026'
+TEAM_ROSTER_MEMBERSHIP='Official team roster confirms membership, not availability'
 FOOTBALL_ROSTER_EVIDENCE={
+ ('NCAAF:401874296','2294'):[
+  ('5218931','DJ Vonnahme','TE','Official Iowa bowl depth chart confirms roster membership',IOWA_CFP_DEPTH),
+  ('5142226','Xavier Williams','RB','Official Iowa bowl depth chart confirms roster membership',IOWA_CFP_DEPTH),
+ ],
+ ('NCAAF:401874297','251'):[
+  ('5218633','Ryan Wingo','WR',TEAM_ROSTER_MEMBERSHIP,
+   'https://texaslonghorns.com/sports/football/roster/wingo-ryan/16938'),
+  ('5141757','Emaree Winston','TE',TEAM_ROSTER_MEMBERSHIP,
+   'https://texaslonghorns.com/sports/football/roster/emaree-winston/17024'),
+ ],
+ ('NCAAF:401874297','68'):[
+  ('5080888','Matt Wagner','TE',TEAM_ROSTER_MEMBERSHIP,BOISE_CFP_ROSTER),
+  ('5120669','Akeem Wright','WR',TEAM_ROSTER_MEMBERSHIP,BOISE_CFP_ROSTER),
+  ('5252200','Qumonte Williams Jr.','WR',TEAM_ROSTER_MEMBERSHIP,BOISE_CFP_ROSTER),
+ ],
  ('NCAAF:401874405','2226'):[
   ('4869991','Caden Veltkamp','QB',FAU_BOWL_MEMBERSHIP,FAU_BOWL_ROSTER),
   ('5122155','Brady Tillman III','RB',FAU_BOWL_MEMBERSHIP,FAU_BOWL_ROSTER),
@@ -544,6 +562,8 @@ FOOTBALL_ROSTER_EVIDENCE={
   ('5086393',"J'Koby Williams",'RB','Texas Tech’s official playoff depth chart confirms roster membership',TT_DEPTH_CHART),
  ],
  ('NCAAF:401874298','2390'):[
+  ('5164365','Daylyn Upshaw','WR',TEAM_ROSTER_MEMBERSHIP,
+   'https://miamihurricanes.com/sports/football/roster/season/2026-27/player/daylyn-upshaw'),
   ('5159175','Malachi Toney','WR','Official Miami roster confirms membership',
    'https://miamihurricanes.com/sports/football/roster'),
  ],

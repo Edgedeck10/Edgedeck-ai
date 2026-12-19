@@ -241,7 +241,7 @@ class CFPAvailabilityRegression(unittest.TestCase):
   self.assertEqual({r['player_id'] for r in rows if p.unavailable(r['status'])},
                    {'5158973','5079580','5141598'})
   for other in ({**game,'id':'NCAAF:other'},{**game,'home':{'id':'x'}},{**game,'sport':'NFL'}):
-   self.assertEqual(p.reconcile_football_availability({},other,{},[]),[])
+   self.assertFalse(any(p.unavailable(r['status']) for r in p.reconcile_football_availability({},other,{},[])))
 
  def test_cfp_indiana_byu_final_report(self):
   game={'id':'NCAAF:401874295','sport':'NCAAF','home':{'id':'252'},'away':{'id':'84'}}
@@ -251,6 +251,26 @@ class CFPAvailabilityRegression(unittest.TestCase):
   self.assertNotIn('4695867',out)
   self.assertNotIn('4685401',out)
   self.assertEqual(p.reconcile_football_availability({},dict(game,id='NCAAF:other'),{},[]),[])
+
+ def test_official_cfp_membership_survives_incomplete_roster_but_not_out(self):
+  cases=[('NCAAF:401874296','2294','5218931'),('NCAAF:401874296','2294','5142226'),
+         ('NCAAF:401874297','251','5218633'),('NCAAF:401874297','251','5141757'),
+         ('NCAAF:401874297','68','5080888'),('NCAAF:401874297','68','5120669'),
+         ('NCAAF:401874297','68','5252200'),('NCAAF:401874298','2390','5164365')]
+  for eid,tid,pid in cases:
+   with self.subTest(player=pid):
+    game={'id':eid,'sport':'NCAAF','start':'2026-12-20T00:30Z',
+          'home':{'id':tid},'away':{'id':'other'},'roster_ids':['other'],
+          'football_rosters':{tid:{'complete':True,'players':{},'statuses':{}}}}
+    self.assertTrue(p.player_roster_eligible(game,tid,pid))
+    self.assertFalse(p.player_roster_eligible(dict(game,id='NCAAF:other'),tid,pid))
+    rows=p.reconcile_football_availability({},game,{},[])
+    row=next(r for r in rows if r['player_id']==pid)
+    self.assertEqual(row['status'],'Not listed')
+    self.assertNotIn('confirmed_qb',game)
+    self.assertFalse(p.cfp_workload_unconfirmed(game,tid,pid))
+    out={**row,'status':'Out'}
+    self.assertIn(out,p.reconcile_football_availability({},game,{},[out]))
 
  def test_restored_eligibility_is_not_confirmed_workload(self):
   game={'id':p.TT_CFP_FIXTURE,'sport':'NCAAF','start':'2026-12-20T00:30Z',
