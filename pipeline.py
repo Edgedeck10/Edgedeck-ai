@@ -499,11 +499,11 @@ CFP_REPORT='https://collegefootballplayoff.com/sports/2026/12/8/reports'
 TT_CFP_FIXTURE='NCAAF:401874298'
 TT_TEAM='2641'
 TT_QBS={'4773919','5126468'}
-TT_CONFIRMED_STARTER=None  # Await the final game-day availability and starting role.
+TT_CONFIRMED_STARTER='4773919'  # Listed first on the official depth chart and not on the final CFP injury report.
 TT_ELIGIBILITY='https://texastech.com/news/2026/12/17/football-kirby-hocutt-statement-on-thomas-castellanos'
-TT_DEPTH_CHART='https://texastech.com/documents/download/2026/12/14/2026_Texas_Tech_Game_Notes_-_GM14_-_Miami.pdf#page=31'
+TT_DEPTH_CHART='https://texastech.com/documents/download/2026/12/16/2026_Texas_Tech_Game_Notes_-_GM14_-_Miami.pdf#page=31'
 TT_QB_STATUS='Workload unconfirmed'
-TT_QB_FLAG='Texas Tech confirms Castellanos is eligible; game-day quarterback workload is not confirmed. Team estimates are research only.'
+TT_QB_FLAG='Texas Tech quarterback workload is unresolved. Team estimates are research only.'
 CFP_FINAL_REPORT='Official CFP game-day report, December 18 at 6:30 p.m. ET'
 IOWA_TENN_FINAL='Official CFP game-day report, December 19 at 10:30 a.m. ET'
 CFP_KNOWN_STATUSES={
@@ -639,6 +639,15 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
         'Recent contributor missing from the verified team roster')
   if fixture.get('sport')=='NCAAF':
    for entry in CFP_KNOWN_STATUSES.get((fixture['id'],str(tid)),[]):record(*entry)
+  if fixture['id']==TT_CFP_FIXTURE and tid==TT_TEAM and TT_CONFIRMED_STARTER:
+   qb=TT_CONFIRMED_STARTER
+   prior=by_player.get((tid,qb),{})
+   if not unavailable(prior.get('status')):
+    detail='Expected starter per Texas Tech depth chart; eligibility restored and not listed on final CFP report'
+    fixture.setdefault('confirmed_qb',{})[tid]={'player_id':qb,'player':'Thomas Castellanos',
+      'source_url':TT_DEPTH_CHART,'detail':detail,
+      'eligibility_source_url':TT_ELIGIBILITY,'availability_source_url':CFP_REPORT}
+    record(qb,'Thomas Castellanos','QB','Active',detail,TT_DEPTH_CHART)
   # Gameday inactives are fixture-specific, not a designation for the next game.
   if fixture['id']=='NFL:401873117' and tid=='8':
    record('4429795','Jahmyr Gibbs','RB','Inactive','Ankle; official gameday inactive',

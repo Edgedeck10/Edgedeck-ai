@@ -292,6 +292,7 @@ class CFPAvailabilityRegression(unittest.TestCase):
     out={**row,'status':'Out'}
     self.assertIn(out,p.reconcile_football_availability({},game,{},[out]))
 
+ @patch.object(p,'TT_CONFIRMED_STARTER',None)
  def test_restored_eligibility_is_not_confirmed_workload(self):
   game={'id':p.TT_CFP_FIXTURE,'sport':'NCAAF','start':'2026-12-20T00:30Z',
         'home':{'id':'2390'},'away':{'id':p.TT_TEAM},'roster_ids':['x'],
@@ -315,6 +316,13 @@ class CFPAvailabilityRegression(unittest.TestCase):
   prior={**by_id['5086393'],'status':'Out'}
   self.assertIn(prior,p.reconcile_football_availability({},game,{},[prior]))
   with patch.object(p,'TT_CONFIRMED_STARTER','4773919'):
+   active=p.reconcile_football_availability({},game,{},[])
+   self.assertEqual(game['confirmed_qb'][p.TT_TEAM]['player_id'],'4773919')
+   self.assertEqual(next(r for r in active if r['player_id']=='4773919')['status'],'Active')
+   out={**by_id['4773919'],'status':'Out'}
+   fresh={k:v for k,v in game.items() if k!='confirmed_qb'}
+   self.assertIn(out,p.reconcile_football_availability({},fresh,{},[out]))
+   self.assertNotIn('confirmed_qb',fresh)
    self.assertFalse(p.cfp_workload_unconfirmed(game,p.TT_TEAM,'4773919'))
    self.assertTrue(p.cfp_workload_unconfirmed(game,p.TT_TEAM,'5126468'))
    self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':game['id']}))
