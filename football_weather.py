@@ -21,7 +21,7 @@ def venue_fields(raw):
     raw = raw or {}
     address = raw.get('address') or {}
     point = raw.get('coordinates') or {}
-    return {
+    venue = {
         'name': raw.get('fullName') or raw.get('name'),
         'indoor': raw.get('indoor'),
         'roof': raw.get('roof') or raw.get('roofType'),
@@ -30,6 +30,15 @@ def venue_fields(raw):
         'lat': point.get('latitude', raw.get('latitude')),
         'lon': point.get('longitude', raw.get('longitude')),
     }
+
+    identity = tuple(str(venue.get(k) or '').strip().casefold() for k in ('name', 'city', 'state'))
+    if (identity in {('yankee stadium', 'bronx', 'ny'), ('yankee stadium', 'bronx', 'new york')}
+            and str(venue['country'] or '').strip().casefold() in {'', 'usa', 'us', 'united states', 'united states of america'}
+            and not (number(venue['lat']) and number(venue['lon'])
+                     and -90 <= venue['lat'] <= 90 and -180 <= venue['lon'] <= 180)):
+        # Current stadium at One East 161st St, MLB Stats API venue 3313.
+        venue.update(lat=40.82919482, lon=-73.9264977)
+    return venue
 
 
 def roof_status(venue):

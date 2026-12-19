@@ -505,7 +505,13 @@ TT_DEPTH_CHART='https://texastech.com/documents/download/2026/12/14/2026_Texas_T
 TT_QB_STATUS='Workload unconfirmed'
 TT_QB_FLAG='Texas Tech confirms Castellanos is eligible; game-day quarterback workload is not confirmed. Team estimates are research only.'
 CFP_FINAL_REPORT='Official CFP game-day report, December 18 at 6:30 p.m. ET'
+IOWA_TENN_FINAL='Official CFP game-day report, December 19 at 10:30 a.m. ET'
 CFP_KNOWN_STATUSES={
+ ('NCAAF:401874296','2294'):[
+  ('5084300','KJ Parker','WR','Out',IOWA_TENN_FINAL,CFP_REPORT),
+  ('5193099','Tyler Brown','DB','Out',IOWA_TENN_FINAL,CFP_REPORT),
+  ('5093886','Kamari Moulton','RB','Out',IOWA_TENN_FINAL,CFP_REPORT),
+ ],
  ('NCAAF:401874295','84'):[
   ('4870721','A.J. Harris','DB','Out',CFP_FINAL_REPORT,CFP_REPORT),
   ('5290926','Parker Elmore','TE','Out',CFP_FINAL_REPORT,CFP_REPORT),
@@ -519,6 +525,9 @@ CFP_KNOWN_STATUSES={
   ('5092203','Bodie Schoonover','DE','Out',CFP_FINAL_REPORT,CFP_REPORT),
  ],
  ('NCAAF:401874296','2633'):[
+  ('4870683','Ethan Davis','TE','Out',IOWA_TENN_FINAL,CFP_REPORT),
+  ('5199950','Nic Moore','OL','Out',IOWA_TENN_FINAL,CFP_REPORT),
+  ('5086640','Wendell Moe Jr.','OL','Out',IOWA_TENN_FINAL,CFP_REPORT),
   ('5158973','Faizon Brandon','QB','Out','Season-ending injury; CFP report',CFP_REPORT),
   ('5079580','Mike Matthews','WR','Out','Official CFP availability report',CFP_REPORT),
   ('5141598','Daune Morris','RB','Out','Official CFP availability report',CFP_REPORT),
@@ -532,6 +541,10 @@ IOWA_CFP_DEPTH='https://storage.googleapis.com/hawkeyesports-prod/2026/12/12/xf7
 BOISE_CFP_ROSTER='https://broncosports.com/sports/football/roster/2026'
 TEAM_ROSTER_MEMBERSHIP='Official team roster confirms membership, not availability'
 FOOTBALL_ROSTER_EVIDENCE={
+ ('NCAAF:401874296','2633'):[
+  ('5290182','Luca Wolf','TE',TEAM_ROSTER_MEMBERSHIP,
+   'https://utsports.com/sports/football/roster/luca-wolf/23097'),
+ ],
  ('NCAAF:401874296','2294'):[
   ('5218931','DJ Vonnahme','TE','Official Iowa bowl depth chart confirms roster membership',IOWA_CFP_DEPTH),
   ('5142226','Xavier Williams','RB','Official Iowa bowl depth chart confirms roster membership',IOWA_CFP_DEPTH),

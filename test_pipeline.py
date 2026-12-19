@@ -167,6 +167,22 @@ class KickoffWeatherRegression(unittest.TestCase):
                    (18.17774,-66.11322,'city-level estimate'))
   self.assertEqual(seen,['Bayamón','Bayamon'])
 
+ def test_current_yankee_stadium_uses_verified_point_and_kickoff_hour(self):
+  import football_weather as weather
+  raw={'fullName':'Yankee Stadium','address':{'city':'Bronx','state':'NY','country':'USA'},'indoor':False}
+  v=weather.venue_fields(raw)
+  self.assertEqual(weather.locate(v,lambda _:self.fail('unexpected geocoder lookup')),
+                   (40.82919482,-73.9264977,'venue coordinates'))
+  self.assertEqual(weather.roof_status(v),'outdoor')
+  self.assertEqual(weather.venue_fields({**raw,'coordinates':{'latitude':40.83,'longitude':-73.93}})['lat'],40.83)
+  self.assertIsNone(weather.locate(weather.venue_fields({**raw,'fullName':'Old Yankee Stadium'}),lambda _:{}))
+  self.assertIsNone(weather.locate(weather.venue_fields({**raw,'address':{'city':'Bronx','state':'MA'}}),lambda _:{}))
+  h={'time':['2026-12-26T17:00','2026-12-26T18:00'],
+     'temperature_2m':[33,39],'wind_speed_10m':[12,19],'wind_gusts_10m':[15,26],'precipitation':[0,1]}
+  f=weather.kickoff_fields(h,'2026-12-26T17:00Z')
+  self.assertEqual((f['forecast_hour_ending'],f['temperature_f'],f['gust_mph']),
+                   ('2026-12-26T18:00:00+00:00',33,26))
+
  def test_forecast_affects_both_leagues_and_keeps_unconfirmed_roofs_neutral(self):
   from datetime import datetime, timezone
   from urllib.parse import urlparse, parse_qs
@@ -239,9 +255,13 @@ class CFPAvailabilityRegression(unittest.TestCase):
   game={'id':'NCAAF:401874296','sport':'NCAAF','home':{'id':'2633'},'away':{'id':'2294'}}
   rows=p.reconcile_football_availability({},game,{},[])
   self.assertEqual({r['player_id'] for r in rows if p.unavailable(r['status'])},
-                   {'5158973','5079580','5141598'})
-  for other in ({**game,'id':'NCAAF:other'},{**game,'home':{'id':'x'}},{**game,'sport':'NFL'}):
+                   {'5158973','5079580','5141598','4870683','5199950','5086640','5084300','5193099','5093886'})
+  self.assertEqual(next(r['status'] for r in rows if r['player_id']=='5290182'),'Not listed')
+  for other in ({**game,'id':'NCAAF:other'},{**game,'sport':'NFL'}):
    self.assertFalse(any(p.unavailable(r['status']) for r in p.reconcile_football_availability({},other,{},[])))
+  other={**game,'home':{'id':'x'}}
+  self.assertEqual({r['player_id'] for r in p.reconcile_football_availability({},other,{},[]) if p.unavailable(r['status'])},
+                   {'5084300','5193099','5093886'})
 
  def test_cfp_indiana_byu_final_report(self):
   game={'id':'NCAAF:401874295','sport':'NCAAF','home':{'id':'252'},'away':{'id':'84'}}
