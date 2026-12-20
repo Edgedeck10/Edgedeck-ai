@@ -329,6 +329,40 @@ class CFPAvailabilityRegression(unittest.TestCase):
    out_qb={'player_id':'4773919','status':'Out'}
    self.assertTrue(p.cfp_team_projection({'event_id':game['id']},[out_qb])['availability_uncertain'])
 
+ def test_giants_membership_and_departure_are_distinct(self):
+  game={'id':'NFL:401873130','sport':'NFL','start':'2026-12-20T18:00Z',
+        'home':{'id':'19'},'away':{'id':'5'},'roster_ids':['other']}
+  records=[{'team_id':'19','player_id':pid,'player':name,'status':'Not on current roster'}
+           for pid,name in [('4040761','Devin Singletary'),('4691889','Greg Desrosiers Jr.')]]
+  result={x['player_id']:x for x in p.reconcile_football_availability({},game,{},records)}
+  self.assertFalse(p.unavailable(result['4040761']['status']))
+  self.assertTrue(p.unavailable(result['4691889']['status']))
+  self.assertTrue(p.player_roster_eligible(game,'19','4040761'))
+  self.assertFalse(p.player_roster_eligible(game,'19','4691889'))
+  inactive={**records[0],'status':'Inactive'}
+  self.assertIn(inactive,p.reconcile_football_availability({},game,{},[inactive]))
+  self.assertIsNone(p.backfield_role_note(game,'19','4040761'))
+
+ def test_buccaneers_committee_context_does_not_override_inactive(self):
+  game={'id':'NFL:401873134','sport':'NFL','start':'2026-12-20T18:00Z',
+        'home':{'id':'27'},'away':{'id':'18'}}
+  inactive={'team_id':'27','player_id':'4568024','status':'Inactive'}
+  result={x['player_id']:x for x in p.reconcile_football_availability({},game,{},[inactive])}
+  self.assertEqual(result['4430871']['detail'],p.TB_COMMITTEE_NOTE)
+  self.assertEqual(result['4568024'],inactive)
+  self.assertIsNone(p.backfield_role_note(game,'18','4430871'))
+  self.assertIsNone(p.backfield_role_note(dict(game,id='NFL:after'),'27','4430871'))
+
+ def test_myrtle_absence_and_provisional_picks(self):
+  game={'id':p.MYRTLE_FIXTURE,'sport':'NCAAF','start':'2026-12-21T16:00Z',
+        'home':{'id':'2026'},'away':{'id':'2393'},'roster_ids':['5194626']}
+  result=p.reconcile_football_availability({},game,{},[])
+  self.assertEqual([(r['player_id'],r['status']) for r in result],[('5194626','Out')])
+  self.assertFalse(p.reconcile_football_availability({},dict(game,id='NCAAF:other'),{},[]))
+  for pid in (None,'5300543'):
+   self.assertTrue(p.cfp_team_projection({'event_id':game['id'],'player_id':pid})['availability_uncertain'])
+  self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':game['id'],'player_id':'other'}))
+
  def test_indiana_roster_correction_prevents_false_scoring_penalty(self):
   tid,pid='84','4695867'
   game={'id':'NCAAF:401874295','sport':'NCAAF','home':{'id':'252'},'away':{'id':tid},

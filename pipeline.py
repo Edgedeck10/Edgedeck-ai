@@ -506,7 +506,15 @@ TT_QB_STATUS='Workload unconfirmed'
 TT_QB_FLAG='Texas Tech quarterback workload is unresolved. Team estimates are research only.'
 CFP_FINAL_REPORT='Official CFP game-day report, December 18 at 6:30 p.m. ET'
 IOWA_TENN_FINAL='Official CFP game-day report, December 19 at 10:30 a.m. ET'
+MYRTLE_FIXTURE='NCAAF:401874407'
+MYRTLE_QB_SOURCE='https://goblueraiders.com/news/2026/12/12/football-gagliano-to-enter-transfer-portal-will-not-play-in-myrtle-beach-bowl'
+MYRTLE_QB_NOTE='Roman Gagliano is out; Middle Tennessee’s replacement QB workload is unconfirmed. Team estimates are research only.'
+MYRTLE_PICKETT_NOTE='Sam Pickett III’s bowl workload is unconfirmed. Player estimate is research only.'
 CFP_KNOWN_STATUSES={
+ (MYRTLE_FIXTURE,'2393'):[
+  ('5194626','Roman Gagliano','QB','Out','Middle Tennessee officially ruled him out of the bowl',MYRTLE_QB_SOURCE),
+ ],
+
  ('NCAAF:401874296','2294'):[
   ('5084300','KJ Parker','WR','Out',IOWA_TENN_FINAL,CFP_REPORT),
   ('5193099','Tyler Brown','DB','Out',IOWA_TENN_FINAL,CFP_REPORT),
@@ -540,7 +548,31 @@ FAU_BOWL_MEMBERSHIP='Florida Atlantic’s official bowl roster confirms membersh
 IOWA_CFP_DEPTH='https://storage.googleapis.com/hawkeyesports-prod/2026/12/12/xf7P8PSHKVozqe0L4F54BgCogPDoVLqehc9MNtsb.pdf#page=60'
 BOISE_CFP_ROSTER='https://broncosports.com/sports/football/roster/2026'
 TEAM_ROSTER_MEMBERSHIP='Official team roster confirms membership, not availability'
+GIANTS_SINGLETARY='https://www.giants.com/team/players-roster/devin-singletary/logs/'
+GIANTS_DESROSIERS='https://www.giants.com/news/week-14-tracker-latest-news-notes-roster-moves-seattle-seahawks'
+TB_COMMITTEE_SOURCE='https://www.buccaneers.com/news/collective-running-back-approach-week-15-facing-a-slippery-qb-in-spencer-rattler-more-bucs-blitz'
+TB_COMMITTEE_NOTE='Tampa Bay plans to use Sean Tucker and Josh Williams with Bucky Irving out. Carry split is unconfirmed and not modeled.'
+MIA_GB_FIXTURE='NFL:401873133'
+MIA_QBS={'4242512','4433971'}
+MIA_QB_NOTE='Malik Willis was activated, but Miami has not confirmed the starter. QB and team estimates are research only.'
+MIA_ACTIVATION='https://www.miamidolphins.com/news/dolphins-make-roster-moves-x3664'
+NFL_KNOWN_STARTERS={
+ ('NFL:401873131','11'):('4429084','Anthony Richardson Sr.','https://www.colts.com/news/colts-at-titans-preview-can-anthony-richardson-sr-keep-rolling-in-week-15'),
+ ('NFL:401873132','30'):('4889929','Quinn Ewers','https://www.jaguars.com/news/friday-news-lawrence-out-sunday'),
+ ('NFL:401873134','18'):('4426339','Spencer Rattler','https://www.neworleanssaints.com/news/ball-security-tops-list-for-new-orleans-saints-offense-against-opportunistic-tampa-bay-defense'),
+}
+TB_COMMITTEE_PLAYERS={'4430871':'Sean Tucker','4568024':'Josh Williams'}
+
+def backfield_role_note(fixture,team_id,player_id):
+ if fixture.get('id')=='NFL:401873134' and str(team_id)=='27' and player_id in TB_COMMITTEE_PLAYERS:
+  return TB_COMMITTEE_NOTE
+ return None
+
 FOOTBALL_ROSTER_EVIDENCE={
+ ('NFL:401873130','19'):[
+  ('4040761','Devin Singletary','RB',TEAM_ROSTER_MEMBERSHIP,GIANTS_SINGLETARY),
+ ],
+
  ('NCAAF:401874296','2633'):[
   ('5290182','Luca Wolf','TE',TEAM_ROSTER_MEMBERSHIP,
    'https://utsports.com/sports/football/roster/luca-wolf/23097'),
@@ -583,7 +615,7 @@ FOOTBALL_ROSTER_EVIDENCE={
 }
 
 def football_roster_evidence(fixture,team_id):
- if fixture.get('sport')!='NCAAF':return ()
+ if fixture.get('sport') not in football_weather.SPORTS:return ()
  return FOOTBALL_ROSTER_EVIDENCE.get((fixture.get('id'),str(team_id)),())
 
 def football_roster_verified(fixture,team_id,player_id):
@@ -607,6 +639,14 @@ def cfp_team_projection(row,statuses=()):
      r.get('player_id')==TT_CONFIRMED_STARTER and unavailable(r.get('status')) for r in statuses))):
   row['flags']=list(row.get('flags') or [])+[TT_QB_FLAG]
   row['availability_uncertain']=True
+ if row.get('event_id')==MIA_GB_FIXTURE and (not row.get('player_id') or row.get('player_id') in MIA_QBS):
+  row['flags']=list(row.get('flags') or [])+[MIA_QB_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==MYRTLE_FIXTURE:
+  note=MYRTLE_QB_NOTE if not row.get('player_id') else MYRTLE_PICKETT_NOTE if row.get('player_id')=='5300543' else None
+  if note:
+   row['flags']=list(row.get('flags') or [])+[note]
+   row['availability_uncertain']=True
  return row
 
 def reconcile_football_availability(events, fixture, boxes, statuses):
@@ -648,6 +688,22 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
       'source_url':TT_DEPTH_CHART,'detail':detail,
       'eligibility_source_url':TT_ELIGIBILITY,'availability_source_url':CFP_REPORT}
     record(qb,'Thomas Castellanos','QB','Active',detail,TT_DEPTH_CHART)
+  if fixture['id']=='NFL:401873130' and tid=='19':
+   record('4691889','Greg Desrosiers Jr.','RB','Released','Giants confirmed he was waived December 12',GIANTS_DESROSIERS)
+  if fixture['id']=='NFL:401873134' and tid=='27':
+   for pid,name in TB_COMMITTEE_PLAYERS.items():
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,'RB',prior.get('status') or 'Not listed',TB_COMMITTEE_NOTE,TB_COMMITTEE_SOURCE)
+  if fixture['id']==MIA_GB_FIXTURE and tid=='15':
+   prior=by_player.get((tid,'4242512'),{})
+   if not unavailable(prior.get('status')):
+    record('4242512','Malik Willis','QB','Active',MIA_QB_NOTE,MIA_ACTIVATION)
+  starter=NFL_KNOWN_STARTERS.get((fixture['id'],tid))
+  if starter:
+   pid,name,source=starter
+   if not unavailable(by_player.get((tid,pid),{}).get('status')):
+    fixture.setdefault('confirmed_qb',{})[tid]={'player_id':pid,'player':name,'source_url':source}
   # Gameday inactives are fixture-specific, not a designation for the next game.
   if fixture['id']=='NFL:401873117' and tid=='8':
    record('4429795','Jahmyr Gibbs','RB','Inactive','Ankle; official gameday inactive',
@@ -820,7 +876,7 @@ def anytime_touchdowns(events, fixture, boxes, injuries, first_scores=None):
   if not total_touches:continue
   for pid,x in usage.items():
    status=statuses.get(pid,'Not listed')
-   if unavailable(status) or cfp_workload_unconfirmed(fixture,team['id'],pid) or x['last_seen']>1 or x['games']<2 or not x['touches']:continue
+   if unavailable(status) or cfp_workload_unconfirmed(fixture,team['id'],pid) or (fixture['id']==MYRTLE_FIXTURE and pid=='5300543') or x['last_seen']>1 or x['games']<2 or not x['touches']:continue
    share=(x['tds']+8*x['touches']/total_touches)/(total_td+8)
    if status.strip().lower() in {'questionable','game time decision'}:share*=.85
    rate=scoring*share
@@ -1070,6 +1126,11 @@ def player_rows(events,e,box,injuries,history):
         group=f" for listed {match['position']}s" if match['position'] else " across available positions"
         r['reasoning']+=f" Defense allowed {match['opponent_rate']:.2f} per{rate_label}{group} over {match['opponent_games']} games, versus a {match['league_rate']:.2f} league baseline. Slot alignment and defensive play calls are unavailable."
       r['selection_status']='Unpriced research' if r.get('odds') is None else 'Positive estimated value' if r['expected_roi_pct']>0 else 'Pass at this price'
+     role_note=backfield_role_note(e,latest['team_id'],pid)
+     if role_note:
+      r['flags']=[*r['flags'],'Current carry split not modeled']
+      r['qualified']=False
+      r['reasoning']+=' '+role_note
      rows.append(r)
  return rows
 
@@ -1272,7 +1333,7 @@ def main():
   if e['sport'] in SOCCER_SPORTS:
    rows+=soccer_half_rows(events,e)
    rows+=soccer_prop_rows(events,e,prediction_box,statuses[e['id']])
-  rows+=player_rows(events,e,prediction_box,statuses[e['id']],history)
+  rows.extend(cfp_team_projection(r,statuses[e['id']]) for r in player_rows(events,e,prediction_box,statuses[e['id']],history))
   e.pop('football_rosters',None)
  learning=ai_record.calibration(ai_ledger,NOW.isoformat(),model_for)
  for row in rows:
