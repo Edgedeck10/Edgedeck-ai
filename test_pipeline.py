@@ -436,6 +436,25 @@ class CFPAvailabilityRegression(unittest.TestCase):
   self.assertEqual(outcomes['123'],p.ROSTER_UNVERIFIED)
   self.assertIn('-1',[r['player_id'] for r in boxes['past']])
 
+class CoachScratchTests(unittest.TestCase):
+ def test_prior_healthy_scratch_is_not_confirmed_next_week_absence(self):
+  h={'id':'34'};a={'id':'21'}
+  fixture={'id':p.HOU_PHI_FIXTURE,'sport':'NFL','start':'2026-12-25T01:15Z','home':a,'away':h}
+  prior={'id':'NFL:401873132','sport':'NFL','start':'2026-12-20T18:00Z','home':h,
+         'away':{'id':'30'},'final':True}
+  events={prior['id']:prior}
+  r={'player_id':'4429022','team_id':'34','status':'Out','detail':"Coach's Decision",
+     'updated':'2026-12-20T16:43Z'}
+  scoped=p.scope_coach_scratch(r,fixture,events)
+  self.assertEqual(scoped['evidence_event_id'],prior['id'])
+  self.assertFalse(p.unavailable(scoped['status']))
+  self.assertTrue(p.football_projection_blocked(scoped['status']))
+  for change in ({'status':'Injured Reserve'},{'detail':'Ankle'},{'updated':'2026-12-24T22:00Z'}):
+   x={**r,**change}
+   self.assertEqual(p.scope_coach_scratch(x,fixture,events),x)
+  self.assertTrue(p.cfp_team_projection({'event_id':fixture['id'],'player_id':'4685201'})['availability_uncertain'])
+  self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':fixture['id'],'player_id':'4429022'}))
+
 class FootballAvailabilityRegression(unittest.TestCase):
  def test_confirmed_sunday_inactives_override_stale_report_for_one_game_only(self):
   cases=[

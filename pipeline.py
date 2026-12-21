@@ -440,7 +440,23 @@ def reconcile_nba_report(fixture, by_player):
   'status':status,'detail':detail,'updated':NBA_REPORT_UPDATE,'event_id':fixture['id'],
   'source_url':NBA_REPORT_URL}
 
-def collect_availability(future):
+PRIOR_SCRATCH_UNCONFIRMED='Prior scratch; current status unconfirmed'
+
+def scope_coach_scratch(row,fixture,events):
+ # Unscoped coach decisions reported at or before a completed game do not
+ # establish an absence in the next one. Keep the player gated, not scored out.
+ detail=re.sub(r'[^a-z]+',' ',str(row.get('detail','')).lower()).strip()
+ status=str(row.get('status','')).lower()
+ if fixture['sport']!='NFL' or status not in ('out','inactive') or detail not in ('coach s decision','coaches decision','coach decision','healthy scratch'):
+  return row
+ prior=team_past(events,fixture,row['team_id'])
+ if not prior:return row
+ g=prior[-1]
+ if injury_date(row.get('updated'))>iso(g['start'])+dt.timedelta(hours=4):return row
+ return {**row,'status':PRIOR_SCRATCH_UNCONFIRMED,'evidence_event_id':g['id'],
+         'detail':'Prior game had a coach’s decision scratch; no confirmed absence for this matchup'}
+
+def collect_availability(future,events):
  # A league-wide injury feed covers reserves omitted from individual game previews.
  def league_injuries(sport):
   return fetch(f'https://site.api.espn.com/apis/site/v2/sports/{SPORTS[sport]}/injuries?limit=1000')
@@ -473,7 +489,7 @@ def collect_availability(future):
    parsons.update(position='EDGE',detail='Activated from PUP; game status and snap count may differ',source_url='https://www.packers.com/news/packers-activate-micah-parsons-off-pup-nov-24-2026')
    by_player['4361423']=parsons
   reconcile_nba_report(e,by_player)
-  all_rows.extend(by_player.values())
+  all_rows.extend(scope_coach_scratch(row,e,events) for row in by_player.values())
  return all_rows
 
 def team_past(events,e,tid):return sorted([g for g in events.values() if g['sport']==e['sport'] and g.get('final') and iso(g.get('start'))<iso(e['start']) and tid in (g['home']['id'],g['away']['id'])],key=lambda g:g['start'])[-20:]
@@ -508,6 +524,9 @@ CFP_FINAL_REPORT='Official CFP game-day report, December 18 at 6:30 p.m. ET'
 IOWA_TENN_FINAL='Official CFP game-day report, December 19 at 10:30 a.m. ET'
 ROSTER_UNVERIFIED='Roster status unverified'
 BOWL_AVAIL_UNCONFIRMED='Bowl availability unconfirmed'
+HOU_PHI_FIXTURE='NFL:401873140'
+PHI_QBS={'4360698','4685201'}
+PHI_QB_NOTE='Philadelphia’s starting QB and workload are unconfirmed. Team and affected QB estimates are research only.'
 NE_KC_FIXTURE='NFL:401873139'
 NE_KC_QBS={'4240391','4431465'}
 NE_KC_QB_NOTE='New England’s starting QB is unconfirmed. Team and affected QB estimates are research only.'
@@ -521,7 +540,7 @@ BOWL_PENDING={
 }
 
 def football_projection_blocked(status):
- return unavailable(status) or status in {ROSTER_UNVERIFIED,BOWL_AVAIL_UNCONFIRMED}
+ return unavailable(status) or status in {ROSTER_UNVERIFIED,BOWL_AVAIL_UNCONFIRMED,PRIOR_SCRATCH_UNCONFIRMED}
 
 MYRTLE_QB_SOURCE='https://goblueraiders.com/news/2026/12/12/football-gagliano-to-enter-transfer-portal-will-not-play-in-myrtle-beach-bowl'
 MYRTLE_QB_NOTE='Roman Gagliano is out; Middle Tennessee’s replacement QB workload is unconfirmed. Team estimates are research only.'
@@ -673,6 +692,9 @@ def cfp_team_projection(row,statuses=()):
   row['availability_uncertain']=True
  if row.get('event_id')==MIA_GB_FIXTURE and (not row.get('player_id') or row.get('player_id') in MIA_QBS):
   row['flags']=list(row.get('flags') or [])+[MIA_QB_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==HOU_PHI_FIXTURE and (not row.get('player_id') or row.get('player_id') in PHI_QBS):
+  row['flags']=list(row.get('flags') or [])+[PHI_QB_NOTE]
   row['availability_uncertain']=True
  if row.get('event_id')==NE_KC_FIXTURE and (not row.get('player_id') or row.get('player_id') in NE_KC_QBS):
   row['flags']=list(row.get('flags') or [])+[NE_KC_QB_NOTE]
@@ -1339,7 +1361,7 @@ def main():
     first_scores[key]=first_touchdown(d,rows)
  write('cache.json',cache);write('events.json',events)
  collect_soccer_halves(events,future,history,cache)
- injuries=collect_availability(future)
+ injuries=collect_availability(future,events)
  football_weather.collect(future,cache,fetch,parallel,NOW)
  write('cache.json',cache);write('events.json',events)
  for r in history+ai_ledger:
