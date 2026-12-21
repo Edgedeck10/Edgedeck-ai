@@ -357,11 +357,22 @@ class CFPAvailabilityRegression(unittest.TestCase):
   game={'id':p.MYRTLE_FIXTURE,'sport':'NCAAF','start':'2026-12-21T16:00Z',
         'home':{'id':'2026'},'away':{'id':'2393'},'roster_ids':['5194626']}
   result=p.reconcile_football_availability({},game,{},[])
-  self.assertEqual([(r['player_id'],r['status']) for r in result],[('5194626','Out')])
+  self.assertIn(('5194626','Out'),[(r['player_id'],r['status']) for r in result])
   self.assertFalse(p.reconcile_football_availability({},dict(game,id='NCAAF:other'),{},[]))
   for pid in (None,'5300543'):
    self.assertTrue(p.cfp_team_projection({'event_id':game['id'],'player_id':pid})['availability_uncertain'])
   self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':game['id'],'player_id':'other'}))
+
+ def test_myrtle_membership_is_not_clearance(self):
+  e={'id':p.MYRTLE_FIXTURE,'sport':'NCAAF','home':{'id':'2393'},'away':{'id':'2026'}}
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},e,{},[])}
+  for pid in ('4871065','5084468'):
+   self.assertTrue(p.football_projection_blocked(rows[pid]['status']))
+   self.assertFalse(p.unavailable(rows[pid]['status']))
+   ruled_out={**rows[pid],'status':'Out'}
+   self.assertIn(ruled_out,p.reconcile_football_availability({},e,{},[ruled_out]))
+  self.assertTrue(p.unavailable(rows['5194626']['status']))
+  self.assertTrue(p.cfp_team_projection({'event_id':p.NE_KC_FIXTURE,'player_id':'4240391'})['availability_uncertain'])
 
  def test_indiana_roster_correction_prevents_false_scoring_penalty(self):
   tid,pid='84','4695867'
@@ -378,7 +389,10 @@ class CFPAvailabilityRegression(unittest.TestCase):
     boxes[eid].append({'player_id':pid,'player':'Grant Wilson','team_id':tid,'stats':{'Pass attempts':10}})
   original={**game,'id':'NCAAF:another'}
   inferred=p.reconcile_football_availability(events,original,boxes,[])
-  self.assertLess(p.injury_impact(events,original,boxes,inferred)['away']['points'],0)
+  self.assertEqual(p.injury_impact(events,original,boxes,inferred)['away']['points'],0)
+  self.assertEqual(inferred[0]['status'],p.ROSTER_UNVERIFIED)
+  self.assertTrue(p.football_projection_blocked(p.ROSTER_UNVERIFIED))
+  self.assertFalse(p.unavailable(p.ROSTER_UNVERIFIED))
   self.assertFalse(p.player_roster_eligible(original,tid,pid))
   self.assertFalse(p.player_roster_eligible(game,'252',pid))
   self.assertTrue(p.player_roster_eligible(game,tid,pid))
@@ -419,7 +433,7 @@ class CFPAvailabilityRegression(unittest.TestCase):
   outcomes={r['player_id']:r['status'] for r in rows}
   self.assertNotIn('-1',outcomes)
   self.assertEqual(outcomes['5159175'],'Questionable')
-  self.assertEqual(outcomes['123'],'Not on current roster')
+  self.assertEqual(outcomes['123'],p.ROSTER_UNVERIFIED)
   self.assertIn('-1',[r['player_id'] for r in boxes['past']])
 
 class FootballAvailabilityRegression(unittest.TestCase):

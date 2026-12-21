@@ -506,7 +506,23 @@ TT_QB_STATUS='Workload unconfirmed'
 TT_QB_FLAG='Texas Tech quarterback workload is unresolved. Team estimates are research only.'
 CFP_FINAL_REPORT='Official CFP game-day report, December 18 at 6:30 p.m. ET'
 IOWA_TENN_FINAL='Official CFP game-day report, December 19 at 10:30 a.m. ET'
+ROSTER_UNVERIFIED='Roster status unverified'
+BOWL_AVAIL_UNCONFIRMED='Bowl availability unconfirmed'
+NE_KC_FIXTURE='NFL:401873139'
+NE_KC_QBS={'4240391','4431465'}
+NE_KC_QB_NOTE='New England’s starting QB is unconfirmed. Team and affected QB estimates are research only.'
+PATRIOTS_INJURY='https://www.patriots.com/news/week-15-injury-report-patriots-at-chiefs'
 MYRTLE_FIXTURE='NCAAF:401874407'
+PINSTRIPE_FIXTURE='NCAAF:401874417'
+BOWL_PENDING={
+ (MYRTLE_FIXTURE,'2026','4871065'),(MYRTLE_FIXTURE,'2393','5084468'),
+ (PINSTRIPE_FIXTURE,'77','5222752'),(PINSTRIPE_FIXTURE,'77','4685545'),(PINSTRIPE_FIXTURE,'77','4912163'),
+ (PINSTRIPE_FIXTURE,'258','4685594'),
+}
+
+def football_projection_blocked(status):
+ return unavailable(status) or status in {ROSTER_UNVERIFIED,BOWL_AVAIL_UNCONFIRMED}
+
 MYRTLE_QB_SOURCE='https://goblueraiders.com/news/2026/12/12/football-gagliano-to-enter-transfer-portal-will-not-play-in-myrtle-beach-bowl'
 MYRTLE_QB_NOTE='Roman Gagliano is out; Middle Tennessee’s replacement QB workload is unconfirmed. Team estimates are research only.'
 MYRTLE_PICKETT_NOTE='Sam Pickett III’s bowl workload is unconfirmed. Player estimate is research only.'
@@ -569,6 +585,22 @@ def backfield_role_note(fixture,team_id,player_id):
  return None
 
 FOOTBALL_ROSTER_EVIDENCE={
+ (MYRTLE_FIXTURE,'2026'):[
+  ('4871065','Treyaun Webb','RB',TEAM_ROSTER_MEMBERSHIP,'https://appstatesports.com/sports/football/roster/treyaun-webb/10953'),
+ ],
+ (MYRTLE_FIXTURE,'2393'):[
+  ('5084468','Hogan Wasson','WR',TEAM_ROSTER_MEMBERSHIP,'https://goblueraiders.com/sports/football/roster/hogan-wasson/14789'),
+ ],
+ (PINSTRIPE_FIXTURE,'77'):[
+  ('5154734','Griffin Wilde','WR',TEAM_ROSTER_MEMBERSHIP,'https://nusports.com/news/2026/12/18/northwestern-announces-group-of-returners-for-2027-football-season'),
+  ('5222752','Drew Wagner','WR',TEAM_ROSTER_MEMBERSHIP,'https://nusports.com/sports/football/roster/player/drew-wagner'),
+  ('4685545','Gavin Sawchuk','RB',TEAM_ROSTER_MEMBERSHIP,'https://nusports.com/sports/football/roster'),
+  ('4912163','Braden Turner','DB',TEAM_ROSTER_MEMBERSHIP,'https://nusports.com/sports/football/roster'),
+ ],
+ (PINSTRIPE_FIXTURE,'258'):[
+  ('4685594','Dakota Twitty','TE',TEAM_ROSTER_MEMBERSHIP,'https://virginiasports.com/sports/football/roster/player/dakota-twitty'),
+ ],
+
  ('NFL:401873130','19'):[
   ('4040761','Devin Singletary','RB',TEAM_ROSTER_MEMBERSHIP,GIANTS_SINGLETARY),
  ],
@@ -642,6 +674,9 @@ def cfp_team_projection(row,statuses=()):
  if row.get('event_id')==MIA_GB_FIXTURE and (not row.get('player_id') or row.get('player_id') in MIA_QBS):
   row['flags']=list(row.get('flags') or [])+[MIA_QB_NOTE]
   row['availability_uncertain']=True
+ if row.get('event_id')==NE_KC_FIXTURE and (not row.get('player_id') or row.get('player_id') in NE_KC_QBS):
+  row['flags']=list(row.get('flags') or [])+[NE_KC_QB_NOTE]
+  row['availability_uncertain']=True
  if row.get('event_id')==MYRTLE_FIXTURE:
   note=MYRTLE_QB_NOTE if not row.get('player_id') else MYRTLE_PICKETT_NOTE if row.get('player_id')=='5300543' else None
   if note:
@@ -664,7 +699,9 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    if fixture.get('roster_ids') and pid not in fixture['roster_ids']:
     fixture['roster_ids']=[*fixture['roster_ids'],pid]
    prior=by_player.get((tid,pid),{})
-   if not prior or prior.get('status')=='Not on current roster':
+   if (fixture['id'],tid,pid) in BOWL_PENDING and not unavailable(prior.get('status')) and prior.get('status') not in ('Questionable','Doubtful'):
+    record(pid,name,position,BOWL_AVAIL_UNCONFIRMED,detail,source)
+   elif not prior or prior.get('status') in ('Not on current roster',ROSTER_UNVERIFIED):
     status=TT_QB_STATUS if pid=='4773919' and cfp_workload_unconfirmed(fixture,tid,pid) else 'Not listed'
     record(pid,name,position,status,detail,source)
   if roster.get('complete'):
@@ -674,9 +711,9 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
      if not pid or row['team_id']!=tid or pid in roster['players']:continue
      if str(pid).startswith('-') and row.get('player','').strip().lower()=='team':continue
      if football_roster_verified(fixture,tid,pid):continue
-     if not unavailable(by_player.get((tid,pid),{}).get('status')):
-      record(pid,row['player'],row.get('position') or '', 'Not on current roster',
-        'Recent contributor missing from the verified team roster')
+     if by_player.get((tid,pid),{}).get('status') in (None,'','Active','Not listed',ROSTER_UNVERIFIED):
+      record(pid,row['player'],row.get('position') or '', ROSTER_UNVERIFIED,
+        'Recent contributor missing from the league roster feed; game status is not established')
   if fixture.get('sport')=='NCAAF':
    for entry in CFP_KNOWN_STATUSES.get((fixture['id'],str(tid)),[]):record(*entry)
   if fixture['id']==TT_CFP_FIXTURE and tid==TT_TEAM and TT_CONFIRMED_STARTER:
@@ -695,6 +732,8 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
     prior=by_player.get((tid,pid),{})
     if not unavailable(prior.get('status')):
      record(pid,name,'RB',prior.get('status') or 'Not listed',TB_COMMITTEE_NOTE,TB_COMMITTEE_SOURCE)
+  if fixture['id']==NE_KC_FIXTURE and tid=='17':
+   record('4432710','TreVeyon Henderson','RB','Out','New England downgraded him to Out December 20',PATRIOTS_INJURY)
   if fixture['id']==MIA_GB_FIXTURE and tid=='15':
    prior=by_player.get((tid,'4242512'),{})
    if not unavailable(prior.get('status')):
@@ -876,7 +915,7 @@ def anytime_touchdowns(events, fixture, boxes, injuries, first_scores=None):
   if not total_touches:continue
   for pid,x in usage.items():
    status=statuses.get(pid,'Not listed')
-   if unavailable(status) or cfp_workload_unconfirmed(fixture,team['id'],pid) or (fixture['id']==MYRTLE_FIXTURE and pid=='5300543') or x['last_seen']>1 or x['games']<2 or not x['touches']:continue
+   if football_projection_blocked(status) or cfp_workload_unconfirmed(fixture,team['id'],pid) or (fixture['id']==MYRTLE_FIXTURE and pid=='5300543') or x['last_seen']>1 or x['games']<2 or not x['touches']:continue
    share=(x['tds']+8*x['touches']/total_touches)/(total_td+8)
    if status.strip().lower() in {'questionable','game time decision'}:share*=.85
    rate=scoring*share
@@ -1053,7 +1092,7 @@ def player_rows(events,e,box,injuries,history):
   if not player_roster_eligible(e,latest['team_id'],pid):continue
   if cfp_workload_unconfirmed(e,latest['team_id'],pid):continue
   status=inj.get(pid,{}).get('status','Not listed')
-  if unavailable(status):continue
+  if football_projection_blocked(status):continue
   recent=games[-25:];sid='home' if latest['team_id']==e['home']['id'] else 'away';mu_team,ctx=team_factors(events,e,sid)
   mins=[x['stats']['Minutes'] for x in recent if (x['stats'].get('Minutes') or 0)>0];expected_minutes=.65*mean(mins[-5:])+.35*mean(mins) if mins else None
   if e['sport'] in ('NBA','WNBA','NCAAB') and (expected_minutes is None or expected_minutes<14):continue
