@@ -374,6 +374,23 @@ class CFPAvailabilityRegression(unittest.TestCase):
   self.assertTrue(p.unavailable(rows['5194626']['status']))
   self.assertTrue(p.cfp_team_projection({'event_id':p.NE_KC_FIXTURE,'player_id':'4240391'})['availability_uncertain'])
 
+ def test_patriots_monday_gameday_confirmation_keeps_workload_hold(self):
+  game={'id':p.NE_KC_FIXTURE,'sport':'NFL','start':'2026-12-22T01:15Z',
+        'home':{'id':'12'},'away':{'id':'17'}}
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},game,{},[])}
+  self.assertEqual(game['confirmed_qb']['17']['player_id'],'4240391')
+  self.assertEqual(game['confirmed_qb']['17']['source_url'],p.PATRIOTS_GAMEDAY)
+  for pid in ('4240391','4427095','4613202'):
+   self.assertEqual(rows[pid]['status'],'Active')
+  for pid in ('4431452','3055899','4043041','4432710'):
+   self.assertTrue(p.football_projection_blocked(rows[pid]['status']))
+  for pid in (None,'4240391','4431465'):
+   row=p.cfp_team_projection({'event_id':game['id'],'player_id':pid})
+   self.assertTrue(row['availability_uncertain'])
+   self.assertIn('mixes starts and relief',row['flags'][0])
+  next_game={k:v for k,v in game.items() if k!='confirmed_qb'}
+  self.assertEqual(p.reconcile_football_availability({},dict(next_game,id='NFL:next'),{},[]),[])
+
  def test_indiana_roster_correction_prevents_false_scoring_penalty(self):
   tid,pid='84','4695867'
   game={'id':'NCAAF:401874295','sport':'NCAAF','home':{'id':'252'},'away':{'id':tid},

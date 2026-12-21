@@ -529,7 +529,9 @@ PHI_QBS={'4360698','4685201'}
 PHI_QB_NOTE='Philadelphia’s starting QB and workload are unconfirmed. Team and affected QB estimates are research only.'
 NE_KC_FIXTURE='NFL:401873139'
 NE_KC_QBS={'4240391','4431465'}
-NE_KC_QB_NOTE='New England’s starting QB is unconfirmed. Team and affected QB estimates are research only.'
+NE_KC_QB_NOTE='Tommy DeVito is the confirmed starter, but the available sample mixes starts and relief. Team and affected QB estimates remain research only.'
+PATRIOTS_GAMEDAY='https://www.patriots.com/news/inactives-analysis-patriots-qb-tommy-devito-officially-active-for-monday-night-football-vs-the-chiefs'
+NE_KC_INACTIVES='https://www.patriots.com/news/week-15-inactives-patriots-at-chiefs'
 PATRIOTS_INJURY='https://www.patriots.com/news/week-15-injury-report-patriots-at-chiefs'
 MYRTLE_FIXTURE='NCAAF:401874407'
 PINSTRIPE_FIXTURE='NCAAF:401874417'
@@ -592,6 +594,7 @@ MIA_QBS={'4242512','4433971'}
 MIA_QB_NOTE='Malik Willis was activated, but Miami has not confirmed the starter. QB and team estimates are research only.'
 MIA_ACTIVATION='https://www.miamidolphins.com/news/dolphins-make-roster-moves-x3664'
 NFL_KNOWN_STARTERS={
+ (NE_KC_FIXTURE,'17'):('4240391','Tommy DeVito',PATRIOTS_GAMEDAY),
  ('NFL:401873131','11'):('4429084','Anthony Richardson Sr.','https://www.colts.com/news/colts-at-titans-preview-can-anthony-richardson-sr-keep-rolling-in-week-15'),
  ('NFL:401873132','30'):('4889929','Quinn Ewers','https://www.jaguars.com/news/friday-news-lawrence-out-sunday'),
  ('NFL:401873134','18'):('4426339','Spencer Rattler','https://www.neworleanssaints.com/news/ball-security-tops-list-for-new-orleans-saints-offense-against-opportunistic-tampa-bay-defense'),
@@ -755,7 +758,20 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
     if not unavailable(prior.get('status')):
      record(pid,name,'RB',prior.get('status') or 'Not listed',TB_COMMITTEE_NOTE,TB_COMMITTEE_SOURCE)
   if fixture['id']==NE_KC_FIXTURE and tid=='17':
-   record('4432710','TreVeyon Henderson','RB','Out','New England downgraded him to Out December 20',PATRIOTS_INJURY)
+   record('4432710','TreVeyon Henderson','RB','Out','Not activated from injured reserve for this game',PATRIOTS_GAMEDAY)
+   for pid,name,pos,detail in (
+     ('4240391','Tommy DeVito','QB','Officially active; New England identifies him as its starting QB'),
+     ('4427095','DeMario Douglas','WR','Officially active after being listed questionable'),
+     ('4613202','Kyle Williams','WR','Confirmed active; previous healthy scratch was for Week 14')):
+    record(pid,name,pos,'Active',detail,PATRIOTS_GAMEDAY)
+  if fixture['id']==NE_KC_FIXTURE:
+   inactive={
+    '17':(('4431452','Drake Maye','QB'),('4688779','Channing Canada','CB'),('4431526','Dametrious Crownover','OT')),
+    '12':(('3055899','Harrison Butker','PK'),('4591008','Omarr Norman-Lott','DT'),('4602984','Diego Pounds','OT'),
+          ('4043041','Jaylon Moore','OT'),('4431561','Bryson Eason','DT')),
+   }
+   for pid,name,pos in inactive.get(tid,()):
+    record(pid,name,pos,'Inactive','Official game-day inactive',NE_KC_INACTIVES)
   if fixture['id']==MIA_GB_FIXTURE and tid=='15':
    prior=by_player.get((tid,'4242512'),{})
    if not unavailable(prior.get('status')):
