@@ -535,6 +535,13 @@ NE_KC_INACTIVES='https://www.patriots.com/news/week-15-inactives-patriots-at-chi
 PATRIOTS_INJURY='https://www.patriots.com/news/week-15-injury-report-patriots-at-chiefs'
 MYRTLE_FIXTURE='NCAAF:401874407'
 PINSTRIPE_FIXTURE='NCAAF:401874417'
+TUESDAY_BOWL_HOLDS={
+ 'NCAAF:401874409':('Miami’s recent QB change leaves the starter workload unconfirmed. Team estimates are research only.',set()),
+ 'NCAAF:401874410':('John Alan Richter is out; Toledo’s replacement QB workload is unconfirmed. Team estimates are research only.',{'5082330'}),
+ 'NCAAF:401874411':('Arizona State is without Reed Harris and Omarion Miller. Team and affected QB estimates are research only until the replacement workload is established.',{'5031157','4870850','5209295'}),
+}
+MIAMI_OH_BOWL='https://miamiredhawks.com/news/2026/12/16/football-bowl-preview-miami-vs-delaware'
+UW_BOWL='https://gohuskies.com/documents/download/2026/12/8/2026_UW_FB_Indy_Bowl_Guide.pdf#page=7'
 BOWL_PENDING={
  (MYRTLE_FIXTURE,'2026','4871065'),(MYRTLE_FIXTURE,'2393','5084468'),
  (PINSTRIPE_FIXTURE,'77','5222752'),(PINSTRIPE_FIXTURE,'77','4685545'),(PINSTRIPE_FIXTURE,'77','4912163'),
@@ -548,6 +555,13 @@ MYRTLE_QB_SOURCE='https://goblueraiders.com/news/2026/12/12/football-gagliano-to
 MYRTLE_QB_NOTE='Roman Gagliano is out; Middle Tennessee’s replacement QB workload is unconfirmed. Team estimates are research only.'
 MYRTLE_PICKETT_NOTE='Sam Pickett III’s bowl workload is unconfirmed. Player estimate is research only.'
 CFP_KNOWN_STATUSES={
+ ('NCAAF:401874410','2649'):[
+  ('5082330','John Alan Richter','QB','Out','Toledo told The Blade Richter will not play in the Cure Bowl','https://www.toledoblade.com/sports/ut/2026/12/16/quarterback-richter-miss-bowl-game-enter-transfer-portal/stories/20261216094'),
+ ],
+ ('NCAAF:401874411','9'):[
+  ('5031157','Reed Harris','WR','Out','Not playing in the Independence Bowl','https://arizonasports.com/ncaa/arizona-state/asu-football/raiden-vines-bright-reed-harris-bowl'),
+  ('4870850','Omarion Miller','WR','Out','Coach Kenny Dillingham said he will not play in the bowl','https://arizonasports.com/ncaa/arizona-state/asu-football/omarion-miller-leaving'),
+ ],
  (MYRTLE_FIXTURE,'2393'):[
   ('5194626','Roman Gagliano','QB','Out','Middle Tennessee officially ruled him out of the bowl',MYRTLE_QB_SOURCE),
  ],
@@ -607,6 +621,10 @@ def backfield_role_note(fixture,team_id,player_id):
  return None
 
 FOOTBALL_ROSTER_EVIDENCE={
+ ('NCAAF:401874411','264'):[
+  ('5079653','Demond Williams Jr.','QB','Listed first on Washington’s official bowl depth chart',UW_BOWL),
+  ('4871068','Rashid Williams','WR','Listed first on Washington’s official bowl depth chart',UW_BOWL),
+ ],
  (MYRTLE_FIXTURE,'2026'):[
   ('4871065','Treyaun Webb','RB',TEAM_ROSTER_MEMBERSHIP,'https://appstatesports.com/sports/football/roster/treyaun-webb/10953'),
  ],
@@ -678,7 +696,7 @@ def football_roster_verified(fixture,team_id,player_id):
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
  identity=(fixture.get('id'),str(team_id),player_id)
- return identity==('NCAAF:401874295','84','4695867') or (
+ return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435')} or (
     identity[:2]==(TT_CFP_FIXTURE,TT_TEAM) and player_id in TT_QBS and player_id!=TT_CONFIRMED_STARTER)
 
 def player_roster_eligible(fixture,team_id,player_id):
@@ -701,6 +719,10 @@ def cfp_team_projection(row,statuses=()):
   row['availability_uncertain']=True
  if row.get('event_id')==NE_KC_FIXTURE and (not row.get('player_id') or row.get('player_id') in NE_KC_QBS):
   row['flags']=list(row.get('flags') or [])+[NE_KC_QB_NOTE]
+  row['availability_uncertain']=True
+ hold=TUESDAY_BOWL_HOLDS.get(row.get('event_id'))
+ if hold and (not row.get('player_id') or row.get('player_id') in hold[1]):
+  row['flags']=list(row.get('flags') or [])+[hold[0]]
   row['availability_uncertain']=True
  if row.get('event_id')==MYRTLE_FIXTURE:
   note=MYRTLE_QB_NOTE if not row.get('player_id') else MYRTLE_PICKETT_NOTE if row.get('player_id')=='5300543' else None
@@ -739,6 +761,11 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
      if by_player.get((tid,pid),{}).get('status') in (None,'','Active','Not listed',ROSTER_UNVERIFIED):
       record(pid,row['player'],row.get('position') or '', ROSTER_UNVERIFIED,
         'Recent contributor missing from the league roster feed; game status is not established')
+  if fixture['id']=='NCAAF:401874409' and tid=='193':
+   prior=by_player.get((tid,'5388435'),{})
+   if not unavailable(prior.get('status')):
+    record('5388435','Caleb Heavner','QB',prior.get('status') or 'Not listed',
+           'Miami lists Bellisari as the starter for its last two games. No starter workload is assumed for Heavner.',MIAMI_OH_BOWL)
   if fixture.get('sport')=='NCAAF':
    for entry in CFP_KNOWN_STATUSES.get((fixture['id'],str(tid)),[]):record(*entry)
   if fixture['id']==TT_CFP_FIXTURE and tid==TT_TEAM and TT_CONFIRMED_STARTER:
