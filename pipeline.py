@@ -550,7 +550,7 @@ BOWL_PENDING={
 }
 
 def football_projection_blocked(status):
- return unavailable(status) or status in {ROSTER_UNVERIFIED,BOWL_AVAIL_UNCONFIRMED,PRIOR_SCRATCH_UNCONFIRMED}
+ return unavailable(status) or status in {ROSTER_UNVERIFIED,BOWL_AVAIL_UNCONFIRMED,PRIOR_SCRATCH_UNCONFIRMED,'Game Time Decision'}
 
 MYRTLE_QB_SOURCE='https://goblueraiders.com/news/2026/12/12/football-gagliano-to-enter-transfer-portal-will-not-play-in-myrtle-beach-bowl'
 MYRTLE_QB_NOTE='Roman Gagliano is out; Middle Tennessee’s replacement QB workload is unconfirmed. Team estimates are research only.'
@@ -580,7 +580,7 @@ VEGAS_NOTE='Frazier and Ray are ruled out; replacement rushing and receiving wor
 FIESTA_FIXTURE='NCAAF:401874299'
 FIESTA_PRINGLE='https://athlonsports.com/college-football/miami-hurricanes-mark-fletcher-girard-pringle-transfer-portal-farewell-message'
 FIESTA_REPORT='https://collegefootballplayoff.com/sports/2026/12/8/reports'
-FIESTA_BACKFIELD_NOTE='Mallory was Probable on Dec. 28 and no longer listed on Dec. 29; returning workload and backfield split are unconfirmed. Research only until validated.'
+FIESTA_BACKFIELD_NOTE='Mallory was Probable on Dec. 28 and is not listed on the Dec. 30 final CFP report; returning workload and backfield split are unconfirmed. Research only until validated.'
 PIT_TEN_FIXTURE='NFL:401873166'
 PIT_TEN_SOURCE='https://www.steelers.com/news/batko-s-quick-6-steelers-vs-panthers'
 PIT_TEN_NOTE='Pittsburgh is preparing Drew Allar for his first start; relief sample and replacement offensive workload are unvalidated. Team and affected QB estimates are research only.'
@@ -652,7 +652,8 @@ CFP_KNOWN_STATUSES={
   ('4899484','Andrew Rappleyea','TE','Out','Reported unavailable for the Music City Bowl',MUSIC_PSU),
  ],
  (FIESTA_FIXTURE,'2390'):[
-  ('5156998','CharMar Brown','RB','Out','Official CFP Tuesday availability report, Dec. 29 at 8:10 p.m. ET',FIESTA_REPORT),
+  ('5156998','CharMar Brown','RB','Out','Official CFP game-day report Dec. 30 at 6 p.m. ET',FIESTA_REPORT),
+  ('5226976','Romanas Frederique Jr.','DB','Out','Official CFP game-day report Dec. 30 at 6 p.m. ET',FIESTA_REPORT),
  ],
  ('NCAAF:401874410','2649'):[
   ('5082330','John Alan Richter','QB','Out','Toledo told The Blade Richter will not play in the Cure Bowl','https://www.toledoblade.com/sports/ut/2026/12/16/quarterback-richter-miss-bowl-game-enter-transfer-portal/stories/20261216094'),
@@ -842,7 +843,7 @@ def cfp_team_projection(row,statuses=()):
   row['flags']=list(row.get('flags') or [])+[FIESTA_BACKFIELD_NOTE]
   row['availability_uncertain']=True
  if row.get('event_id')==FIESTA_FIXTURE and row.get('player_id')=='5141593':
-  row['flags']=list(row.get('flags') or [])+['Joshua Moore listed Probable on the Dec. 29 official CFP report; post-injury usage is unconfirmed. Research only.']
+  row['flags']=list(row.get('flags') or [])+['Joshua Moore is not listed on the Dec. 30 final CFP report; post-injury usage is unconfirmed. Research only.']
   row['availability_uncertain']=True
  if row.get('event_id')==PIT_TEN_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('4714771','4429955')):
   row['flags']=list(row.get('flags') or [])+[PIT_TEN_NOTE]
@@ -931,11 +932,14 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    if not unavailable(prior.get('status')):
     record('5164331','Girard Pringle Jr.','RB',BOWL_AVAIL_UNCONFIRMED,'Agency reports departure during postseason; final availability not confirmed',FIESTA_PRINGLE)
    for pid,name,pos,status,note in (
-     ('5141593','Joshua Moore','WR','Probable','Official CFP Tuesday report; returning workload unconfirmed'),
-     ('5226976','Romanas Frederique Jr.','DB','Doubtful','Official CFP Tuesday report')):
+     ('5141593','Joshua Moore','WR','Not listed','Not listed on the official CFP game-day report; post-injury workload unconfirmed'),):
     prior=by_player.get((tid,pid),{})
     if not unavailable(prior.get('status')) and not prior.get('updated'):
      record(pid,name,pos,status,note,FIESTA_REPORT)
+  if fixture['id']==FIESTA_FIXTURE and tid=='254':
+   prior=by_player.get((tid,'5141570'),{})
+   if not unavailable(prior.get('status')):
+    record('5141570','Sione Motuapuaka','TE','Game Time Decision','Official CFP game-day report Dec. 30 at 6 p.m. ET',FIESTA_REPORT)
   if fixture['id']==TT_CFP_FIXTURE and tid==TT_TEAM and TT_CONFIRMED_STARTER:
    qb=TT_CONFIRMED_STARTER
    prior=by_player.get((tid,qb),{})
