@@ -56,13 +56,14 @@ def calibration(ledger,before,model_for=lambda sport: 'opportunity-4.2.0'):
 
 def apply(row,learning):
  rule=learning.get(row['sport']+'|'+row['market']);row['raw_ai_probability']=row['probability'];row['learning_offset']=0.
- # A shared offset would move both sides of a no-push total in the same
- # direction. Keep the existing pre-overlay forecast until paired calibration
- # can be validated. Do not change whole-point thresholds or other markets.
+ # A shared offset cannot be applied independently to both sides of
+ # an exhaustive, no-push market. Keep directional calibration for the
+ # symmetric reconciliation step, not a shared probability offset.
  line=row.get('line')
- if (row['sport'] in ('NCAAB','EPL','NCAAF','NFL') and row['market']=='Total' and not row.get('player_id') and
-     row.get('side') in ('Over','Under') and isinstance(line,(int,float)) and
-     line%1==.5 and not row.get('push_probability')):
+ if (not row.get('player_id') and not row.get('push_probability') and
+     isinstance(line,(int,float)) and line%1==.5 and
+     ((row['market']=='Total' and row.get('side') in ('Over','Under')) or
+      (row['market']=='Spread' and row.get('side') in ('home','away')))):
   return
  if not rule or not rule['conditional_probability_offset']:return
  push=row.get('push_probability',0);old=row['probability'];q=old/max(1e-9,1-push);q=max(.001,min(.999,q+rule['conditional_probability_offset']));p=q*(1-push)
@@ -210,3 +211,41 @@ def shadow_trial(ledger,before,config=SHADOW_TRIAL):
  return {'config':dict(config),'status':status,'settled':settled,'games':games,'dates':dates,'pending':len(cohort)-settled,'elapsed':elapsed,
          'champion':base,'challenger':challenger,'paired_difference_95_interval':ci,
          'scope':'Published pregame picks only, same exact rows and outcomes. Zero-offset picks included. Unpriced model probabilities, not betting returns. Challenger does not change live projections.'}
+
+def reconcile_team_pairs(rows):
+ """Keep matched no-push game spreads/totals mutually exhaustive.
+ Prices are unchanged; a no-vig comparator is not the offered break-even.
+ Never combine unmatched lines, books, timestamps, player props or UCL.
+ """
+ groups=defaultdict(list)
+ for r in rows:
+  line=r.get('line')
+  if (r.get('sport')=='SOC-775' or r.get('player_id') or r.get('push_probability') or
+      not isinstance(line,(int,float)) or line%1!=.5):continue
+  m,side=r.get('market'),r.get('side')
+  if m=='Total' and side in ('Over','Under'):key=line
+  elif m=='Spread' and side in ('home','away'):key=line if side=='home' else -line
+  else:continue
+  groups[(r.get('event_id'),m,key,r.get('bookmaker'),r.get('odds_updated'))].append(r)
+ for pair in groups.values():
+  if len(pair)!=2 or pair[0]['side']==pair[1]['side']:continue
+  a,b=pair
+  # Validate the model's raw mutually exclusive forecast and shared dispersion.
+  if abs(a['raw_probability']+b['raw_probability']-1)>1e-4 or a.get('sd')!=b.get('sd'):continue
+  raw_a=max(.001,min(.999,(a.get('raw_ai_probability',a['probability'])+1-b.get('raw_ai_probability',b['probability']))/2))
+  p=max(.001,min(.999,(a['probability']+1-b['probability'])/2))
+  prices=[r.get('odds') for r in pair]
+  quoted=all(isinstance(o,(int,float)) and abs(o)>=100 for o in prices) and bool(a.get('bookmaker')) and bool(a.get('odds_updated'))
+  def implied(o):return -o/(-o+100) if o<0 else 100/(o+100)
+  market=[implied(o) for o in prices] if quoted else []
+  for i,(r,q,raw) in enumerate(zip(pair,(p,1-p),(raw_a,1-raw_a))):
+   q=round(q,5);raw=round(raw,5)
+   r.update(probability=q,raw_ai_probability=raw,learning_offset=q-raw,
+            fair_odds=round(-100*q/(1-q)) if q>=.5 else round(100*(1-q)/q),
+            paired_probability=True)
+   if isinstance(r.get('odds'),(int,float)) and abs(r['odds'])>=100:
+    odds=r['odds'];be=implied(odds);profit=100/abs(odds) if odds<0 else odds/100
+    r.update(edge_pp=round(100*(q-be),2),expected_roi_pct=round(100*(q*profit-(1-q)),2))
+    # A mathematical correction cannot newly qualify an unsupported research row.
+    r['qualified']=bool(r.get('qualified') and r['edge_pp']>=3)
+   if quoted:r['market_no_vig_probability']=round(market[i]/sum(market),5)

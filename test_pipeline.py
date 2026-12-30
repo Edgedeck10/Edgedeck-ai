@@ -689,7 +689,7 @@ class PairedTotalLearningRegression(unittest.TestCase):
    ('NCAAF','Total',59.5,0.01,None),
    ('NCAAF','Total',59.5,0,'player'),
    ('NCAAF','Spread',4.5,0,None),
-   ('NFL','Total',59,0.03,None),('NFL','Spread',4.5,0,None),('NHL','Total',5.5,0,None)):
+   ('NFL','Total',59,0.03,None),('NFL','Spread',4.5,0,None)):
    with self.subTest(sport=sport,market=market,line=line,push=push,player=player):
     row={'sport':sport,'market':market,'side':'Over','line':line,
          'probability':.54,'push_probability':push,'player_id':player,'odds':-110}
@@ -862,3 +862,60 @@ class NeutralCourtRegression(unittest.TestCase):
    self.assertEqual((ph[1]['venue_adjustment'],pa[1]['venue_adjustment']),(1.5,-1.5))
    self.assertAlmostEqual(h[0]+a[0],ph[0]+pa[0])
    self.assertAlmostEqual((ph[0]-pa[0])-(h[0]-a[0]),3)
+
+class CrossSportTrialRegression(unittest.TestCase):
+ def test_pairs_reconcile_no_push_and_preserve_quote_identity(self):
+  for sport in ('NBA','NCAAB','NFL','NCAAF','EPL','NHL','MLS'):
+   for market,sides,lines in [('Spread',('home','away'),(-4.5,4.5)),('Total',('Over','Under'),(42.5,42.5))]:
+    base={'event_id':'test','sport':sport,'market':market,'sd':9,'bookmaker':'DraftKings','odds_updated':'time','qualified':True}
+    a={**base,'side':sides[0],'line':lines[0],'raw_probability':.55,'probability':.56,'odds':-120}
+    b={**base,'side':sides[1],'line':lines[1],'raw_probability':.45,'probability':.47,'odds':100}
+    for row in (a,b):p.ai_record.apply(row,{sport+'|'+market:{'conditional_probability_offset':.02}})
+    p.ai_record.reconcile_team_pairs([a,b])
+    self.assertAlmostEqual(a['probability']+b['probability'],1)
+    self.assertAlmostEqual(a['market_no_vig_probability']+b['market_no_vig_probability'],1)
+    self.assertEqual((a['odds'],b['odds']),(-120,100))
+    self.assertEqual((a['line'],b['line']),lines)
+    self.assertAlmostEqual(a['expected_roi_pct'],round(100*(a['probability']*p.dec(-120)-1),2))
+    self.assertEqual(a['fair_odds'],p.fair(a['probability']))
+    self.assertFalse(a['qualified'])
+ def test_unmatched_or_push_market_is_not_reconciled(self):
+  a={'event_id':'test','sport':'NFL','market':'Spread','side':'home','line':-4.5,'raw_probability':.55,'probability':.56,'sd':9,'odds':-110,'bookmaker':'A','odds_updated':'time'}
+  b={**a,'side':'away','line':4.5,'raw_probability':.45,'probability':.47}
+  for change in ({'line':5.5},{'bookmaker':'B'},{'odds_updated':'other'},{'push_probability':.1},{'player_id':'x'}):
+   rows=[dict(a),{**b,**change}];before=[dict(x) for x in rows]
+   p.ai_record.reconcile_team_pairs(rows)
+   self.assertEqual(rows,before)
+ def test_strength_training_excludes_same_day_and_future(self):
+  import team_challenger as t
+  def g(day):
+   return {'id':day,'sport':'NBA','final':True,'start':day+'T12:00Z','home':{'id':'h','score':120},'away':{'id':'a','score':100}}
+  events={x:g(x) for x in ('2026-12-28','2026-12-29','2026-12-30')}
+  self.assertEqual([r[0] for r in t.results(events,'NBA','2026-12-29')],['2026-12-28'])
+  self.assertIsNone(t.score(t.fit(t.results(events,'NBA','2026-12-29'),'NBA'),events['2026-12-29']))
+ def test_team_shadow_preserves_first_pregame_snapshot_and_scores(self):
+  import team_trial as t
+  config={**t.CONFIG,'start':'2026-12-01T00:00:00+00:00','end':'2027-01-01T00:00:00+00:00','review':'2027-01-03T00:00:00+00:00'}
+  fixture={'id':'x','sport':'NBA','start':'2026-12-22T20:00Z','home':{'id':'h'},'away':{'id':'a'}}
+  ctx={'games':10,'blend':109,'venue_adjustment':1}
+  total={'market':'Total','side':'Over','projection':220,'line':221.5,'sd':20,'probability':.47,'odds':-110,'paired_probability':True,'market_no_vig_probability':.5,'context':{'home':ctx,'away':ctx}}
+  spread={**total,'market':'Spread','side':'home','line':-2.5,'projection':0}
+  cache={};now=t.stamp('2026-12-22T10:00Z')
+  with patch.object(t.strength,'fit',return_value={}),patch.object(t.strength,'score',return_value=(115,109)):
+   ledger=t.record(cache,{},[fixture],{'x':[total,spread]},{},{},now,config)
+   self.assertEqual(len(ledger),1);frozen=ledger['x']['markets']['total']['challenger']
+   self.assertEqual(ledger['x']['markets']['total']['champion'],220)
+   total['projection']=300
+   self.assertEqual(t.record(cache,{},[fixture],{'x':[total,spread]},{},{},now,config)['x']['markets']['total']['challenger'],frozen)
+   self.assertEqual(t.evaluate(ledger,{},now,config)['rows'],[])
+   finished={**fixture,'final':True,'home':{'score':120},'away':{'score':110}}
+   result=t.evaluate(ledger,{'x':finished},t.stamp('2026-12-23T00:00Z'),config)
+   self.assertEqual(len(result['rows']),2)
+   self.assertTrue(all(x['settled']==1 and x['priced']==1 for x in result['rows']))
+   self.assertTrue(all(x['status']=='Collecting prospective results' for x in result['rows']))
+ def test_incomplete_football_boxes_cannot_infer_volume(self):
+  import volume_challenger as v
+  game={'id':'x','sport':'NFL','final':True,'home':{'id':'h'},'away':{'id':'a'}}
+  rows=[{'team_id':s,'stats':{'Pass attempts':35,'Carries':25}} for s in ('h','a')]
+  self.assertEqual(v.measurements({'x':game},{'x':rows},{'x':6}),{})
+  self.assertEqual(v.measurements({'x':game},{'x':rows},{'x':8}),{'x':(60,60)})

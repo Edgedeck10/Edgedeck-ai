@@ -12,6 +12,7 @@ import ai_record
 import nextgen
 import feed_transport
 import football_weather
+import team_trial
 ROOT=pathlib.Path(__file__).parent; DATA=ROOT/'data'/'classic'; DATA.mkdir(parents=True,exist_ok=True)
 NOW=dt.datetime.now(dt.timezone.utc); TODAY=NOW.astimezone(ZoneInfo('America/Indiana/Indianapolis')).date()
 SPORTS={'NBA':'basketball/nba','NFL':'football/nfl','NHL':'hockey/nhl','MLB':'baseball/mlb','NCAAF':'football/college-football','NCAAB':'basketball/mens-college-basketball','WNBA':'basketball/wnba','EPL':'soccer/eng.1','MLS':'soccer/usa.1'}
@@ -1625,6 +1626,7 @@ def main():
  for row in rows:
   if row['market']!=SOCCER_HALF and 'soccer_prop_rate' not in row and not row.get('ucl_reviewed'):ai_record.apply(row,learning)
   if row.get('availability_uncertain'):row['qualified']=False
+ ai_record.reconcile_team_pairs(rows)
  by_event=defaultdict(list)
  for row in rows:by_event[row['event_id']].append(row)
  current_ai={}
@@ -1660,6 +1662,8 @@ def main():
  report={'ai_selections':ai_selections,'ai_record':ai_summary,'ai_learning':learning,'ai_recent_results':[{k:r.get(k) for k in ('event','sport','selection','market','side','line','probability','projection','actual_value','outcome','ai_selected_at','graded_at','flags')} for r in ai_ledger if r.get('outcome') is not None][-200:],'engine_monitoring':([r for r in actuarial.monitoring(history,BASE_MODEL) if r['sport'] not in football_weather.SPORTS]+actuarial.monitoring(history,MODEL)),'engine_status':{'version':actuarial.VERSION,'full_hierarchical_bayes':False,'full_game_simulation':False,'portfolio_optimizer':'Disabled: forecasts and joint returns not validated','coverage':'Player props with sufficient box-score data; game markets retain legacy scoring model; golf has no automatic model','method_reference':'https://mc-stan.org/docs/stan-users-guide/sampling-from-the-posterior-predictive-distribution.html'},'player_logs':PLAYER_LOGS,'version':MODEL,'generated_at':NOW.isoformat(),'day':TODAY.isoformat(),'refresh_minutes':15,'recommendations':rows,'games':future,'injuries':injuries,'metrics':{'tracked_predictions':len(history),'settled_predictions':len(settled),'won':sum(r['outcome'] for r in settled),'brier_score':round(brier,4) if brier is not None else None,'independent_groups':len(groups),'priced_settled':len(priced),'realized_roi_pct':round(100*sum(r['profit_units'] for r in priced)/len(priced),2) if priced else None},'calibration_bins':bins,'coverage':list(SPORTS),'source':'ESPN public scoreboards / boxscores / injury reports; DraftKings game odds where supplied by ESPN','errors':ERRORS,'backfill_remaining':max(0,len(needed)-len(target)),'limitations':['Player-prop prices are not provided by the free game feed. Suggested lines are model thresholds, not sportsbook offers.','Player props use deterministic opportunity/workload scenario models; game markets retain the legacy normal model. Probabilities are not validated.','Injury status and teammate absences are flags; confirmed rotations, player usage redistribution and position-specific defense are not modeled.','No automatic golf prediction or odds feed; exact markets can be imported locally.','Missing player participation remains pending for review, never automatically graded as a loss.']}
  report['calibration_tracking']=ai_record.track_calibration(ai_ledger)
  report['shadow_calibration']=ai_record.shadow_trial(ai_ledger,NOW.isoformat())
+ trial_ledger=team_trial.record(cache,events,future,by_event,prediction_box,cache['box_schema'],NOW)
+ report['team_model_trial']=team_trial.evaluate(trial_ledger,events,NOW)
  report['soccer_fixtures']=soccer_fixtures
  report['soccer_failed_days']=soccer_failed_days
  report['golf_tournaments']=golf_tournaments
