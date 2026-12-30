@@ -116,7 +116,7 @@ def track_calibration(ledger):
  """Compare the two probabilities frozen together before each game."""
  groups=defaultdict(list)
  for row in ledger:
-  if not row.get('calibration_tracking') or not row.get('learning_offset'):continue
+  if not row.get('calibration_tracking') or not all(isinstance(row.get(k),(float,int)) and math.isfinite(row[k]) for k in ('raw_ai_probability','probability')):continue
   groups[(row['sport'],row['market'])].append(row)
  results=[]
  for (sport,market),rows in sorted(groups.items()):
@@ -128,6 +128,85 @@ def track_calibration(ledger):
            'log_loss':mean([-math.log(p if y else 1-p) for p,y in zip(probabilities,outcomes)])}
   results.append({'sport':sport,'market':market,'settled':len(settled),
    'games':len({row['event_id'] for row in settled}),
+   'adjusted_settled':sum(bool(row.get('learning_offset')) for row in settled),
    'pending':sum(row.get('outcome') is None for row in rows),
    'original':score('raw_ai_probability'),'adjusted':score('probability')})
  return results
+
+
+# Frozen before the start of this prospective test. Historical walk-forward
+# was exploratory across six markets; only NHL SOG warranted a fresh trial.
+# Neither the candidate nor these diagnostic scores change any active pick.
+SHADOW_TRIAL={
+ 'id':'nhl-sog-logit-20261230-v1','sport':'NHL','market':'Shots on goal',
+ 'model_version':'opportunity-4.2.0','side':'Over',
+ 'frozen_at':'2026-12-30T19:26:00+00:00',
+ 'start':'2026-12-31T00:00:00+00:00','end':'2027-01-20T00:00:00+00:00',
+ 'evaluation_after':'2027-01-22T00:00:00+00:00',
+ 'intercept':0.042736434791554735,'slope':1.1306601264940044,
+ 'fit_rows':1935,'ridge':20,'exploratory_rows':1123,'exploratory_games':139,
+ 'exploratory_brier_champion':0.230538,'exploratory_brier_challenger':0.230073,
+ 'min_settled':300,'min_games':100,'min_dates':15,'max_unsettled_fraction':.10,
+}
+
+def _stamp(value):
+ import datetime as dt
+ try:
+  result=dt.datetime.fromisoformat(value.replace('Z','+00:00'))
+  return result if result.tzinfo is not None else None
+ except (AttributeError,TypeError,ValueError):return None
+
+def _shadow_clip(p):return max(.001,min(.999,p))
+
+def shadow_probability(p,config=SHADOW_TRIAL):
+ p=_shadow_clip(p)
+ z=config['intercept']+config['slope']*math.log(p/(1-p))
+ return 1/(1+math.exp(-max(-30,min(30,z))))
+
+def _shadow_scores(p,y):
+ p=_shadow_clip(p)
+ return ((p-y)**2,-math.log(p if y else 1-p))
+
+def shadow_trial(ledger,before,config=SHADOW_TRIAL):
+ """Paired, prospectively frozen pregame cohort; no effect on live forecasts."""
+ import random
+ now,begin,end,review=map(_stamp,(before,config['start'],config['end'],config['evaluation_after']))
+ if now is None:raise ValueError('Trial needs a timezone-aware observation timestamp')
+ asof=min(now,review)
+ seen=set();cohort=[];items=[];by_date=defaultdict(list)
+ for row in sorted(ledger,key=lambda r:r.get('ai_selected_at') or ''):
+  if not (row.get('calibration_tracking') and row.get('sport')==config['sport'] and row.get('market')==config['market'] and row.get('model_version')==config['model_version'] and row.get('side')==config['side'] and row.get('player_id') and not row.get('push_probability')):continue
+  chosen,kickoff=_stamp(row.get('ai_selected_at')),_stamp(row.get('start'))
+  if chosen is None or kickoff is None or not begin<=chosen<kickoff<end or chosen>=asof:continue
+  base,raw=row.get('probability'),row.get('raw_ai_probability')
+  if not all(isinstance(p,(int,float)) and math.isfinite(p) and 0<p<1 for p in (base,raw)):continue
+  identity=(row.get('event_id'),row.get('player_id'),row.get('market'),row.get('side'))
+  if not identity[0] or identity in seen:continue
+  seen.add(identity);cohort.append((row,kickoff))
+  grade=_stamp(row.get('graded_at'));y=row.get('outcome')
+  if y not in (0,1) or grade is None or not kickoff<=grade<asof:continue
+  challenger=shadow_probability(raw,config)
+  a,b=_shadow_scores(base,y),_shadow_scores(challenger,y)
+  items.append((a,b,row['event_id']))
+  by_date[kickoff.date().isoformat()].append((b[0]-a[0],b[1]-a[1]))
+ def scores(index):
+  return {key:mean([it[index][i] for it in items]) for i,key in enumerate(('brier','log_loss'))}
+ base,challenger=scores(0),scores(1)
+ settled=len(items);elapsed=sum(kick<asof for _,kick in cohort)
+ games=len({item[2] for item in items}); dates=len(by_date)
+ ready=(now>=review and settled>=config['min_settled'] and games>=config['min_games'] and dates>=config['min_dates'] and elapsed and (elapsed-settled)/elapsed<=config['max_unsettled_fraction'])
+ ci=None;status='Collecting prospective results'
+ if now>=review:status='Insufficient settled coverage; no model change'
+ if ready:
+  # Resample entire slate dates, weighting by the number of paired rows in each
+  # draw. This preserves dependence within a slate and uses a fixed seed.
+  cells=[(sum(x[0] for x in vals),sum(x[1] for x in vals),len(vals)) for vals in by_date.values()]
+  rng=random.Random(67013);draws=[[],[]]
+  for _ in range(4000):
+   sample=rng.choices(cells,k=len(cells));n=sum(x[2] for x in sample)
+   for k in range(2):draws[k].append(sum(x[k] for x in sample)/n)
+  ci={metric:[sorted(draws[k])[99],sorted(draws[k])[3899]] for k,metric in enumerate(('brier','log_loss'))}
+  status='Candidate passes prospective gate; review before promotion' if all(challenger[k]<base[k] and ci[k][1]<0 for k in ci) else 'No demonstrated improvement; retain current model'
+ return {'config':dict(config),'status':status,'settled':settled,'games':games,'dates':dates,'pending':len(cohort)-settled,'elapsed':elapsed,
+         'champion':base,'challenger':challenger,'paired_difference_95_interval':ci,
+         'scope':'Published pregame picks only, same exact rows and outcomes. Zero-offset picks included. Unpriced model probabilities, not betting returns. Challenger does not change live projections.'}

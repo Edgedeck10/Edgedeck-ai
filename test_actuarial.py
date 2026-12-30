@@ -165,3 +165,47 @@ class UpToTenTests(unittest.TestCase):
   r={'id':'a','side':'Over','line':40.5,'projection':44,'probability':.6,'sample':10,'odds':-110,'market':'Total','expected_roi_pct':-1}
   self.assertEqual(a.choose([r]),[])
   self.assertEqual(len(a.choose([{**r,'expected_roi_pct':2}])),1)
+
+
+class ProspectiveCalibrationTrial(unittest.TestCase):
+ def setUp(self):
+  import ai_record
+  self.a=ai_record
+  self.c={**ai_record.SHADOW_TRIAL,'start':'2027-01-01T00:00:00Z',
+          'end':'2027-01-06T00:00:00Z','evaluation_after':'2027-01-08T00:00:00Z',
+          'min_settled':3,'min_games':3,'min_dates':3}
+ def row(self,day=2,**kwargs):
+  return dict(event_id='NHL:'+str(day),player_id='p',market='Shots on goal',sport='NHL',
+   model_version='opportunity-4.2.0',side='Over',calibration_tracking=True,learning_offset=0,
+   raw_ai_probability=.65,probability=.65,push_probability=0,outcome=1,
+   ai_selected_at=f'2027-01-{day:02}T10:00:00Z',start=f'2027-01-{day:02}T18:00:00Z',
+   graded_at=f'2027-01-{day:02}T23:00:00Z',**kwargs)
+ def test_prospective_cohort_excludes_old_late_and_duplicate_rows(self):
+  rows=[self.row(2),self.row(3),self.row(4)]
+  before=[dict(r) for r in rows]
+  invalid=[{**rows[0],'ai_selected_at':'2026-12-31T00:00:00Z'},
+    {**rows[1],'event_id':'late','ai_selected_at':'2027-01-03T19:00:00Z'},
+    {**rows[2],'event_id':'other','side':'Under'},{**rows[2],'event_id':'push','push_probability':.02},
+    {**rows[2],'event_id':'future','start':'2027-01-06T00:00:00Z'},
+    {**rows[2],'event_id':'wrong-version','model_version':'new'},
+    dict(rows[0])]
+  r=self.a.shadow_trial(rows+invalid,'2027-01-05T00:00:00Z',self.c)
+  self.assertEqual((r['settled'],r['games'],r['dates']),(3,3,3))
+  self.assertIsNone(r['paired_difference_95_interval'])
+  self.assertEqual(r['status'],'Collecting prospective results')
+  self.assertEqual(rows,before)
+  self.assertLess(r['challenger']['brier'],r['champion']['brier'])
+ def test_fixed_evaluation_cutoff_never_promotes_early_or_with_late_outcomes(self):
+  rows=[self.row(2),self.row(3),self.row(4)]
+  r=self.a.shadow_trial(rows,'2027-01-08T01:00:00Z',self.c)
+  self.assertEqual(r['status'],'Candidate passes prospective gate; review before promotion')
+  self.assertTrue(all(v[1]<0 for v in r['paired_difference_95_interval'].values()))
+  late={**rows[2],'graded_at':'2027-01-09T00:00:00Z'}
+  r=self.a.shadow_trial(rows[:2]+[late],'2027-01-10T01:00:00Z',self.c)
+  self.assertEqual(r['settled'],2);self.assertIsNone(r['paired_difference_95_interval'])
+  self.assertIn('Insufficient',r['status'])
+ def test_zero_offset_picks_are_included_in_general_monitor(self):
+  row=self.row(2)
+  r=self.a.track_calibration([row])[0]
+  self.assertEqual(r['settled'],1);self.assertEqual(r['adjusted_settled'],0)
+  self.assertEqual(r['original'],r['adjusted'])
