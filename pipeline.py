@@ -554,7 +554,105 @@ def football_projection_blocked(status):
 MYRTLE_QB_SOURCE='https://goblueraiders.com/news/2026/12/12/football-gagliano-to-enter-transfer-portal-will-not-play-in-myrtle-beach-bowl'
 MYRTLE_QB_NOTE='Roman Gagliano is out; Middle Tennessee’s replacement QB workload is unconfirmed. Team estimates are research only.'
 MYRTLE_PICKETT_NOTE='Sam Pickett III’s bowl workload is unconfirmed. Player estimate is research only.'
+MUSIC_FIXTURE='NCAAF:401874428'
+MUSIC_KENTUCKY='https://abc7chicago.com/post/sources-kentuckys-kenny-minchey-expected-enter-portal-miss-music-city-bowl/20205830/'
+MUSIC_PSU='https://www.si.com/college/pennstate/football/penn-state-potentially-without-top-receiver-chase-sowell-for-music-city-bowl'
+MUSIC_NOTE='Minchey is reported likely to miss the game despite medical clearance; Ponatoski has two career snaps and is expected to start. Penn State is without Rappleyea and Sowell is questionable to doubtful. Replacement and team effects are unvalidated; research only.'
+RELIA_FIXTURE='NCAAF:401874429'
+RELIA_SOURCE='https://floridagators.com/news/2026/12/28/football-future-starts-at-home-for-clark-with-baugh-watching-reliaquest-bowl-jon-sumrall-duke-clark-jadan-baugh'
+RELIA_OUT='https://www.wcjb.com/2026/12/28/baugh-stockton-among-gators-not-play-reliaquest-bowl/'
+RELIA_NOTE='Baugh is out and Duke Clark will have an opportunity at RB. Replacement workload is unvalidated; team and affected backfield estimates are research only.'
+TEXAS_BOWL_FIXTURE='NCAAF:401874431'
+MIZZOU_START='https://mutigers.com/news/2026/12/22/mizzou-football-drinkwitz-promotes-garrett-riley-to-offensive-coordinator'
+MIZZOU_SIT='https://mutigers.com/sports/football/roster/player/matt-zollers'
+BAYLOR_START='https://www.kwtx.com/2026/12/30/this-isnt-handout-klanderman-team-praise-qb-nate-bennett-earning-texas-bowl-start/'
+BAYLOR_SIT='https://baylorbears.com/news/2026/12/22/football-adjust-and-adapt'
+TEXAS_BOWL_NOTE='Simmons and Lagway will not play. Zollers and Bennett are the announced starters; replacement exposure and both new play-callers are not validated. Team and affected QB estimates are research only.'
+TEXAS_BOWL_QBS={'5195300','5145459'}
+SUN_FIXTURE='NCAAF:401874396'
+SUN_REPORT='https://sports.yahoo.com/college-football/articles/smu-faces-sun-bowl-roster-130004035.html'
+SUN_RAPHAEL='https://sports.yahoo.com/college-football/articles/smu-looks-8th-win-2026-191035216.html'
+SUN_NOTE='Melin Ohrstrom is out; Jennings and Raphael are not confirmed available for the Sun Bowl. Replacement workload is unvalidated; team estimates are research only.'
+VEGAS_FIXTURE='NCAAF:401874430'
+VEGAS_REPORT='https://athlonsports.com/college-football/ole-miss-how-pete-golding-win-now-bowl-plan-shapes-vs-usc-las-vegas-bowl'
+VEGAS_NOTE='Frazier and Ray are ruled out; replacement rushing and receiving workloads are unvalidated. Team estimates are research only.'
+FIESTA_FIXTURE='NCAAF:401874299'
+FIESTA_PRINGLE='https://athlonsports.com/college-football/miami-hurricanes-mark-fletcher-girard-pringle-transfer-portal-farewell-message'
+FIESTA_REPORT='https://collegefootballplayoff.com/sports/2026/12/8/reports'
+FIESTA_BACKFIELD_NOTE='Mallory was Probable on Dec. 28 and no longer listed on Dec. 29; returning workload and backfield split are unconfirmed. Research only until validated.'
+PIT_TEN_FIXTURE='NFL:401873166'
+PIT_TEN_SOURCE='https://www.steelers.com/news/batko-s-quick-6-steelers-vs-panthers'
+PIT_TEN_NOTE='Pittsburgh is preparing Drew Allar for his first start; relief sample and replacement offensive workload are unvalidated. Team and affected QB estimates are research only.'
+CFP_INITIAL_QUARTERFINALS={
+ ('NCAAF:401874320', '2294'):[
+  ('5084300', 'KJ Parker', 'WR', 'Out'),
+  ('5193099', 'Tyler Brown', 'DB', 'Out'),
+  ('5093886', 'Kamari Moulton', 'RB', 'Out'),
+  ('5126570', 'Bodey McCaslin', 'OL', 'Questionable'),
+  ('5146845', 'Joseph Anderson', 'DE', 'Questionable'),
+ ],
+ ('NCAAF:401874320', '87'):[
+  ('4837392', 'Ty Washington', 'TE', 'Out'),
+  ('5141441', 'Madden Faraimo', 'LB', 'Out'),
+  ('5121819', 'Luke Talich', 'S', 'Out'),
+  ('5164639', 'Cam Herron', 'OL', 'Out'),
+  ('5141707', 'Owen Strebig', 'OL', 'Out'),
+  ('5159080', 'Brayden Robinson', 'WR', 'Questionable'),
+ ],
+ ('NCAAF:401874342', '252'):[
+  ('5296269', 'Reggie Frischknecht', 'WR', 'Out'),
+  ('5219689', 'Sione Moa', 'RB', 'Out'),
+  ('5238342', 'Vincent Tautua', 'DE', 'Out'),
+  ('5159072', 'Bott Mulitalo', 'OL', 'Out'),
+  ('4869973', 'Trevin Ostler', 'OL', 'Out'),
+  ('5092203', 'Bodie Schoonover', 'DE', 'Doubtful'),
+  ('5130407', 'Roger Saleapaga II', 'TE', 'Questionable'),
+ ],
+ ('NCAAF:401874342', '61'):[
+  ('5210161', 'AJ Kruah', 'ILB', 'Out'),
+  ('5104150', 'Kyron Jones', 'DB', 'Out'),
+  ('5245168', 'Nick Abrams II', 'ILB', 'Out'),
+  ('5139139', 'Amaris Williams', 'OLB', 'Questionable'),
+ ],
+ ('NCAAF:401874321', '251'):[
+  ('4871053', 'Hollywood Smothers', 'RB', 'Out'),
+  ('5079331', 'Kobe Black', 'DB', 'Out'),
+  ('4918430', 'Trevor Goosby', 'OL', 'Out'),
+  ('4919036', 'Andre Cojoe', 'OL', 'Out'),
+  ('5195299', 'Nick Townsend', 'TE', 'Out'),
+  ('4868356', 'Hero Kanu', 'DL', 'Out'),
+ ],
+ ('NCAAF:401874321', '154'):[
+  ('5186586', 'Ty Clark III', 'RB', 'Out'),
+  ('4954451', 'Rushaun Tongue', 'DB', 'Out'),
+  ('5139525', 'Devin Cook', 'DB', 'Out'),
+  ('5290775', 'Isaac Nelson', 'LB', 'Doubtful'),
+ ],
+}
 CFP_KNOWN_STATUSES={
+ (RELIA_FIXTURE,'57'):[
+  ('5079322','Jadan Baugh','RB','Out','Confirmed not playing in the ReliaQuest Bowl',RELIA_OUT),
+  ('5303826','Evan Chieca','TE','Out','Confirmed not playing in the ReliaQuest Bowl',RELIA_OUT),
+ ],
+ (TEXAS_BOWL_FIXTURE,'142'):[
+  ('5141684','Austin Simmons','QB','Out','Declared for draft; Zollers will start the bowl',MIZZOU_SIT),
+ ],
+ (TEXAS_BOWL_FIXTURE,'239'):[
+  ('5079555','DJ Lagway','QB','Out','Baylor confirms new QB after Lagway departure',BAYLOR_SIT),
+ ],
+ (SUN_FIXTURE,'2567'):[
+  ('4870843','Theo Melin Ohrstrom','TE','Out','Coach Lashlee confirmed opt-out',SUN_REPORT),
+ ],
+ (VEGAS_FIXTURE,'145'):[
+  ('5084286','Makhi Frazier','RB','Out','Coach Golding ruled out',VEGAS_REPORT),
+  ('4870912','Traylon Ray','WR','Out','Coach Golding ruled out',VEGAS_REPORT),
+ ],
+ (MUSIC_FIXTURE,'213'):[
+  ('4899484','Andrew Rappleyea','TE','Out','Reported unavailable for the Music City Bowl',MUSIC_PSU),
+ ],
+ (FIESTA_FIXTURE,'2390'):[
+  ('5156998','CharMar Brown','RB','Out','Official CFP Tuesday availability report, Dec. 29 at 8:10 p.m. ET',FIESTA_REPORT),
+ ],
  ('NCAAF:401874410','2649'):[
   ('5082330','John Alan Richter','QB','Out','Toledo told The Blade Richter will not play in the Cure Bowl','https://www.toledoblade.com/sports/ut/2026/12/16/quarterback-richter-miss-bowl-game-enter-transfer-portal/stories/20261216094'),
  ],
@@ -608,6 +706,7 @@ MIA_QBS={'4242512','4433971'}
 MIA_QB_NOTE='Malik Willis was activated, but Miami has not confirmed the starter. QB and team estimates are research only.'
 MIA_ACTIVATION='https://www.miamidolphins.com/news/dolphins-make-roster-moves-x3664'
 NFL_KNOWN_STARTERS={
+ (PIT_TEN_FIXTURE,'23'):('4714771','Drew Allar',PIT_TEN_SOURCE),
  (NE_KC_FIXTURE,'17'):('4240391','Tommy DeVito',PATRIOTS_GAMEDAY),
  ('NFL:401873131','11'):('4429084','Anthony Richardson Sr.','https://www.colts.com/news/colts-at-titans-preview-can-anthony-richardson-sr-keep-rolling-in-week-15'),
  ('NFL:401873132','30'):('4889929','Quinn Ewers','https://www.jaguars.com/news/friday-news-lawrence-out-sunday'),
@@ -621,6 +720,11 @@ def backfield_role_note(fixture,team_id,player_id):
  return None
 
 FOOTBALL_ROSTER_EVIDENCE={
+ (FIESTA_FIXTURE,'2390'):[
+  ('5159175','Malachi Toney','WR','Official Miami roster confirms membership, not game availability','https://miamihurricanes.com/sports/football/roster/season/2026-27/player/malachi-toney'),
+  ('5164365','Daylyn Upshaw','WR','Official Miami roster confirms membership, not game availability','https://miamihurricanes.com/sports/football/roster/season/2026-27/player/daylyn-upshaw'),
+ ],
+
  ('NCAAF:401874411','264'):[
   ('5079653','Demond Williams Jr.','QB','Listed first on Washington’s official bowl depth chart',UW_BOWL),
   ('4871068','Rashid Williams','WR','Listed first on Washington’s official bowl depth chart',UW_BOWL),
@@ -696,7 +800,8 @@ def football_roster_verified(fixture,team_id,player_id):
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
  identity=(fixture.get('id'),str(team_id),player_id)
- return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435')} or (
+ return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730')} or (
+    identity[0]==TEXAS_BOWL_FIXTURE and (identity[1],player_id) in {('142','5195300'),('239','5145459')}) or (
     identity[:2]==(TT_CFP_FIXTURE,TT_TEAM) and player_id in TT_QBS and player_id!=TT_CONFIRMED_STARTER)
 
 def player_roster_eligible(fixture,team_id,player_id):
@@ -719,6 +824,27 @@ def cfp_team_projection(row,statuses=()):
   row['availability_uncertain']=True
  if row.get('event_id')==NE_KC_FIXTURE and (not row.get('player_id') or row.get('player_id') in NE_KC_QBS):
   row['flags']=list(row.get('flags') or [])+[NE_KC_QB_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==MUSIC_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('4918099','5244730','4801299','4912067')):
+  row['flags']=list(row.get('flags') or [])+[MUSIC_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==RELIA_FIXTURE and (not row.get('player_id') or row.get('player_id')=='5295815'):
+  row['flags']=list(row.get('flags') or [])+[RELIA_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==TEXAS_BOWL_FIXTURE and (not row.get('player_id') or row.get('player_id') in TEXAS_BOWL_QBS):
+  row['flags']=list(row.get('flags') or [])+[TEXAS_BOWL_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id') in (SUN_FIXTURE,VEGAS_FIXTURE) and not row.get('player_id'):
+  row['flags']=list(row.get('flags') or [])+[SUN_NOTE if row['event_id']==SUN_FIXTURE else VEGAS_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==FIESTA_FIXTURE and row.get('player_id')=='5160496':
+  row['flags']=list(row.get('flags') or [])+[FIESTA_BACKFIELD_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==FIESTA_FIXTURE and row.get('player_id')=='5141593':
+  row['flags']=list(row.get('flags') or [])+['Joshua Moore listed Probable on the Dec. 29 official CFP report; post-injury usage is unconfirmed. Research only.']
+  row['availability_uncertain']=True
+ if row.get('event_id')==PIT_TEN_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('4714771','4429955')):
+  row['flags']=list(row.get('flags') or [])+[PIT_TEN_NOTE]
   row['availability_uncertain']=True
  hold=TUESDAY_BOWL_HOLDS.get(row.get('event_id'))
  if hold and (not row.get('player_id') or row.get('player_id') in hold[1]):
@@ -768,6 +894,47 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
            'Miami lists Bellisari as the starter for its last two games. No starter workload is assumed for Heavner.',MIAMI_OH_BOWL)
   if fixture.get('sport')=='NCAAF':
    for entry in CFP_KNOWN_STATUSES.get((fixture['id'],str(tid)),[]):record(*entry)
+   for pid,name,pos,status in CFP_INITIAL_QUARTERFINALS.get((fixture['id'],str(tid)),[]):
+    prior=by_player.get((tid,pid),{})
+    if status=='Out' or not unavailable(prior.get('status')) or prior.get('status')=='Not on current roster':
+     record(pid,name,pos,status,'Official CFP initial quarterfinal report, Dec. 29 at 8:10 p.m. ET',FIESTA_REPORT)
+  if fixture['id']==MUSIC_FIXTURE and tid=='96':
+   prior=by_player.get((tid,'4918099'),{})
+   if not unavailable(prior.get('status')):
+    record('4918099','Kenny Minchey','QB',BOWL_AVAIL_UNCONFIRMED,'ESPN reports he is expected to miss the game; final status not yet confirmed',MUSIC_KENTUCKY)
+   prior=by_player.get((tid,'5244730'),{})
+   if not unavailable(prior.get('status')):
+    record('5244730','Matt Ponatoski','QB',prior.get('status') or 'Not listed','Reported expected starter; two prior career snaps, not confirmed',MUSIC_KENTUCKY)
+  if fixture['id']==MUSIC_FIXTURE and tid=='213':
+   prior=by_player.get((tid,'4912067'),{})
+   if not unavailable(prior.get('status')):
+    record('4912067','Chase Sowell','WR',BOWL_AVAIL_UNCONFIRMED,'Coach Campbell called him questionable to doubtful; not confirmed out',MUSIC_PSU)
+  if fixture['id']==RELIA_FIXTURE and tid=='57':
+   prior=by_player.get((tid,'5295815'),{})
+   if not unavailable(prior.get('status')):
+    record('5295815','Duke Clark','RB',prior.get('status') or 'Not listed',RELIA_NOTE,RELIA_SOURCE)
+  if fixture['id']==TEXAS_BOWL_FIXTURE and tid in ('142','239'):
+   pid,name,source=('5195300','Matt Zollers',MIZZOU_START) if tid=='142' else ('5145459','Nate Bennett',BAYLOR_START)
+   prior=by_player.get((tid,pid),{})
+   if not unavailable(prior.get('status')):
+    fixture.setdefault('confirmed_qb',{})[tid]={'player_id':pid,'player':name,'source_url':source,'detail':TEXAS_BOWL_NOTE}
+    record(pid,name,'QB',prior.get('status') or 'Not listed',TEXAS_BOWL_NOTE,source)
+  if fixture['id']==SUN_FIXTURE and tid=='2567':
+   for pid,name,pos,source in (('5084084','Kevin Jennings','QB',SUN_REPORT),('4899368','Kendrick Raphael','RB',SUN_RAPHAEL)):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,'Participation not confirmed; keep projections on hold pending game-day availability',source)
+  if fixture['id']==FIESTA_FIXTURE and tid=='2390':
+   # Agency says Pringle will not remain through the postseason, but his final game status is not established.
+   prior=by_player.get((tid,'5164331'),{})
+   if not unavailable(prior.get('status')):
+    record('5164331','Girard Pringle Jr.','RB',BOWL_AVAIL_UNCONFIRMED,'Agency reports departure during postseason; final availability not confirmed',FIESTA_PRINGLE)
+   for pid,name,pos,status,note in (
+     ('5141593','Joshua Moore','WR','Probable','Official CFP Tuesday report; returning workload unconfirmed'),
+     ('5226976','Romanas Frederique Jr.','DB','Doubtful','Official CFP Tuesday report')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')) and not prior.get('updated'):
+     record(pid,name,pos,status,note,FIESTA_REPORT)
   if fixture['id']==TT_CFP_FIXTURE and tid==TT_TEAM and TT_CONFIRMED_STARTER:
    qb=TT_CONFIRMED_STARTER
    prior=by_player.get((tid,qb),{})
@@ -1290,10 +1457,25 @@ def settle(r,e,box):
  if actual==line:return 'push'
  return int(actual>line) if side=='Over' else int(actual<line)
 
+CURRENT_QUOTED_AI={'NBA','NCAAB','NHL','EPL'}
+
 def uses_current_ai(fixture):
- # Keep immutable published history, but show the corrected pregame selection
- # rather than a frozen pick that assumed home court on an NBA neutral floor.
- return fixture['sport'] in football_weather.SPORTS or (fixture['sport']=='NBA' and fixture.get('neutral_site') is True)
+ # Active picks use current forecasts; the first-published ledger remains immutable.
+ return fixture['sport'] in football_weather.SPORTS or fixture['sport'] in CURRENT_QUOTED_AI
+
+def current_ai_choices(fixture, rows):
+ eligible=[r for r in rows if not r.get('availability_uncertain')]
+ if fixture['sport'] in CURRENT_QUOTED_AI:
+  # A price refresh can invalidate the original choice even when model probability is unchanged.
+  # Do not promote a fresh priced research row which failed the current qualification gate.
+  eligible=[r for r in eligible if r.get('odds') is None or r.get('qualified')]
+ return ai_record.choose(eligible)
+
+def active_ai_selections(future,ledger,current_ai,inactive):
+ selections={fixture['id']:ai_record.choose([r for r in ledger if r['event_id']==fixture['id'] and (fixture['id'],r.get('player_id')) not in inactive]) for fixture in future if not uses_current_ai(fixture)}
+ # Never fall back to a frozen active-sport pick, even when no current pick qualifies.
+ selections.update({e['id']:current_ai.get(e['id'],[]) for e in future if uses_current_ai(e)})
+ return selections
 
 def main():
  events=read('events.json',{});history=read('history.json',[]);ai_ledger=read('ai_picks.json',[]);cache=read('cache.json',{'box':{},'schedules':{},'rosters':{}});box=cache['box'];cache.setdefault('box_schema',{});first_scores=cache.setdefault('first_touchdowns',{})
@@ -1448,7 +1630,7 @@ def main():
  current_ai={}
  for fixture in future:
   chosen=ai_record.choose([r for r in by_event[fixture['id']] if not r.get('availability_uncertain')])
-  if uses_current_ai(fixture):current_ai[fixture['id']]=chosen
+  if uses_current_ai(fixture):current_ai[fixture['id']]=current_ai_choices(fixture,by_event[fixture['id']])
   prior=[r for r in ai_ledger if r['event_id']==fixture['id']]
   if len(prior)>=10:continue
   prior_keys={('player',r['player_id']) if r.get('player_id') else ('market',r['market'],r.get('team_id','game')) for r in prior}
@@ -1458,10 +1640,8 @@ def main():
    if r.get('log_key') in PLAYER_LOGS:snapshot['frozen_model']=PLAYER_LOGS[r['log_key']].get('model')
    snapshot.update({'ai_rank':rank,'ai_selected_at':NOW.isoformat(),'outcome':None,'selection_policy':'game-up-to-ten-v2','calibration_tracking':True})
    ai_ledger.append(snapshot)
- active_ids={e['id'] for e in future}
  inactive={(r['event_id'],r['player_id']) for r in injuries if unavailable(r['status'])}
- ai_selections={eid:ai_record.choose([r for r in ai_ledger if r['event_id']==eid and (eid,r.get('player_id')) not in inactive]) for eid in active_ids}
- ai_selections.update(current_ai)
+ ai_selections=active_ai_selections(future,ai_ledger,current_ai,inactive)
  ai_summary=ai_record.summarize(ai_ledger)
  write('ai_picks.json',ai_ledger)
  # Record one pregame forecast for each exact suggested line; never mutate it when refreshing.

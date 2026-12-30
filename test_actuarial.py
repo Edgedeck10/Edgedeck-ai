@@ -139,7 +139,11 @@ class AiRecordTests(unittest.TestCase):
   rows=[self.row(id=str(i),event_id=str(i),start=f'2026-01-{i%28+1:02d}',graded_at='2026-02-01',outcome=i%2) for i in range(40)]
   self.assertEqual(a.calibration(rows,'2026-01-01'),{})
   rule=a.calibration(rows,'2026-03-01')['NFL|Total'];self.assertLess(rule['conditional_probability_offset'],0);self.assertLess(rule['adjusted_brier'],rule['baseline_brier'])
-  original=rows[0]['probability'];future=self.row();a.apply(future,{'NFL|Total':rule});self.assertLess(future['probability'],original);self.assertEqual(rows[0]['probability'],original)
+  original=rows[0]['probability'];future=self.row()
+  a.apply(future,{'NFL|Total':rule});self.assertEqual(future['probability'],original)
+  # The same holdout-gated correction remains active on the existing whole-point path.
+  whole=self.row(line=40);a.apply(whole,{'NFL|Total':rule})
+  self.assertLess(whole['probability'],original);self.assertEqual(rows[0]['probability'],original)
  def test_insufficient_learning_does_not_change_forecast(self):
   import ai_record as a
   row=self.row();a.apply(row,a.calibration([self.row(outcome=0)],'2026-03-01'));self.assertEqual(row['probability'],.8)

@@ -60,7 +60,7 @@ def apply(row,learning):
  # direction. Keep the existing pre-overlay forecast until paired calibration
  # can be validated. Do not change whole-point thresholds or other markets.
  line=row.get('line')
- if (row['sport'] in ('NCAAB','EPL') and row['market']=='Total' and not row.get('player_id') and
+ if (row['sport'] in ('NCAAB','EPL','NCAAF','NFL') and row['market']=='Total' and not row.get('player_id') and
      row.get('side') in ('Over','Under') and isinstance(line,(int,float)) and
      line%1==.5 and not row.get('push_probability')):
   return

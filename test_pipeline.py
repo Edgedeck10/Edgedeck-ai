@@ -394,6 +394,125 @@ class CFPAvailabilityRegression(unittest.TestCase):
   self.assertEqual(p.reconcile_football_availability({},other,{},[]),[])
   self.assertFalse(p.cfp_workload_unconfirmed(other,'193','5388435'))
 
+ def test_music_city_bowl_eligibility_and_reports(self):
+  m={'id':p.MUSIC_FIXTURE,'sport':'NCAAF','home':{'id':'96'},'away':{'id':'213'}}
+  for e,absent,uncertain in ((m,('4899484',),('4918099','4912067')),):
+   rows={r['player_id']:r for r in p.reconcile_football_availability({},e,{},[])}
+   for pid in absent:self.assertTrue(p.unavailable(rows[pid]['status']))
+   for pid in uncertain:
+    self.assertFalse(p.unavailable(rows[pid]['status']))
+    self.assertTrue(p.football_projection_blocked(rows[pid]['status']))
+   self.assertNotIn('confirmed_qb',e)
+   self.assertTrue(p.cfp_team_projection({'event_id':e['id']})['availability_uncertain'])
+   self.assertEqual(p.reconcile_football_availability({},dict(e,id='NCAAF:later'),{},[]),[])
+  self.assertTrue(p.cfp_workload_unconfirmed(m,'96','5244730'))
+  self.assertTrue(p.cfp_team_projection({'event_id':m['id'],'player_id':'4801299'})['availability_uncertain'])
+  self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':m['id'],'player_id':'5136838'}))
+  out={'event_id':m['id'],'team_id':'96','player_id':'4918099','player':'Kenny Minchey','status':'Out'}
+  self.assertEqual(next(r for r in p.reconcile_football_availability({},m,{},[out]) if r['player_id']=='4918099')['status'],'Out')
+
+ def test_upcoming_bowl_props_td_and_history(self):
+  for eid,home,away,blocked,other in (
+   (p.MUSIC_FIXTURE,'96','213',[('4918099','Minchey','96'),('5244730','Ponatoski','96'),
+    ('4899484','Rappleyea','213'),('4912067','Sowell','213')],('other','Other Runner','213')),
+   (p.RELIA_FIXTURE,'158','57',[('5079322','Jadan Baugh','57'),('5303826','Chieca','57')],('other','Nebraska Runner','158')),
+   (p.TEXAS_BOWL_FIXTURE,'142','239',[('5141684','Austin Simmons','142'),('5079555','DJ Lagway','239'),
+    ('5195300','Matt Zollers','142'),('5145459','Nate Bennett','239')],('other','Other Runner','239')),
+   (p.SUN_FIXTURE,'26','2567',[('4870843','Melin Ohrstrom','2567'),('5084084','Jennings','2567'),
+    ('4899368','Raphael','2567')],('other','Other Runner','26'))):
+   game={'id':eid,'sport':'NCAAF','event':'Bowl','start':(p.NOW+dt.timedelta(days=1)).isoformat(),
+    'day':(p.NOW+dt.timedelta(days=1)).date().isoformat(),'source_url':'https://example.test/game',
+    'home':{'id':home,'name':'Home'},'away':{'id':away,'name':'Away'}}
+   events={};boxes={};first={}
+   for i in range(6):
+    x='prior'+str(i);start=(p.NOW-dt.timedelta(days=i+1)).isoformat()
+    events[x]={**game,'id':x,'start':start,'final':True,'home':{**game['home'],'score':24},'away':{**game['away'],'score':21}}
+    boxes[x]=[{'sport':'NCAAF','event_id':x,'start':start,'team_id':tid,'player_id':pid,'player':name,'source_url':'https://example.test/player',
+      'stats':{'Pass attempts':4,'Passing yards':22,'Completions':2,'Receiving yards':18,
+       'Receptions':2,'Carries':3 if pid==other[0] else 20,'Rushing yards':12,'Touchdowns':1 if pid==other[0] else 3}}
+       for pid,name,tid in blocked+[other]]
+    first[x]={'player_id':blocked[1][0] if i==0 else other[0],'period':1,'clock':'12:00','description':'Prior verified TD'}
+   import copy
+   prior=copy.deepcopy((boxes,first))
+   statuses=p.reconcile_football_availability({},game,{},[])
+   props=p.player_rows(events,game,boxes,statuses,[])
+   self.assertTrue(props)
+   self.assertEqual({r['player_id'] for r in props},{other[0]})
+   td=p.anytime_touchdowns(events,game,boxes,statuses,first)
+   self.assertEqual({r['player_id'] for r in td},{other[0]})
+   self.assertTrue(td[0]['first_td_history'])
+   self.assertGreater(td[0]['probability'],0)
+   self.assertGreater(td[0]['first_td_probability'],0)
+   self.assertEqual((boxes,first),prior)
+
+ def test_dec31_confirmed_absences_and_replacement_holds(self):
+  for eid,home,away,absent,uncertain in (
+   (p.RELIA_FIXTURE,'158','57',('5079322','5303826'),()),
+   (p.TEXAS_BOWL_FIXTURE,'142','239',('5141684','5079555'),()),
+   (p.SUN_FIXTURE,'26','2567',('4870843',),('5084084','4899368')),
+   (p.VEGAS_FIXTURE,'145','30',('5084286','4870912'),())):
+   g={'id':eid,'sport':'NCAAF','home':{'id':home},'away':{'id':away}}
+   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+   for pid in absent:self.assertTrue(p.unavailable(rows[pid]['status']))
+   for pid in uncertain:
+    self.assertFalse(p.unavailable(rows[pid]['status']))
+    self.assertTrue(p.football_projection_blocked(rows[pid]['status']))
+   self.assertTrue(p.cfp_team_projection({'event_id':eid})['availability_uncertain'])
+   self.assertEqual(p.reconcile_football_availability({},dict(g,id='NCAAF:later'),{},[]),[])
+   if eid==p.TEXAS_BOWL_FIXTURE:
+    self.assertEqual(g['confirmed_qb']['142']['player_id'],'5195300')
+    self.assertEqual(g['confirmed_qb']['239']['player_id'],'5145459')
+    for team,pid in (('142','5195300'),('239','5145459')):
+     self.assertTrue(p.cfp_workload_unconfirmed(g,team,pid))
+   if eid==p.RELIA_FIXTURE:
+    self.assertTrue(p.cfp_team_projection({'event_id':eid,'player_id':'5295815'})['availability_uncertain'])
+    self.assertNotIn('5079289',rows) # Portal intent alone is not absence.
+
+ def test_cfp_initial_quarterfinal_report_is_fixture_scoped(self):
+  for eid,home,away,out_id,uncertain_id,uncertain_status in (
+   ('NCAAF:401874320','87','2294','4837392','5159080','Questionable'),
+   ('NCAAF:401874342','61','252','5219689','5092203','Doubtful'),
+   ('NCAAF:401874321','154','251','5186586','5290775','Doubtful')):
+   g={'id':eid,'sport':'NCAAF','home':{'id':home},'away':{'id':away}}
+   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+   self.assertTrue(p.football_projection_blocked(rows[out_id]['status']))
+   self.assertEqual(rows[uncertain_id]['status'],uncertain_status)
+   self.assertEqual(rows[out_id]['source_url'],p.FIESTA_REPORT)
+   self.assertEqual(p.reconcile_football_availability({},dict(g,id='NCAAF:later'),{},[]),[])
+
+ def test_fiesta_roster_membership_and_backfield_uncertainty_are_distinct(self):
+  g={'id':p.FIESTA_FIXTURE,'sport':'NCAAF','home':{'id':'254'},'away':{'id':'2390'},'roster_ids':['other']}
+  stale=[{'event_id':g['id'],'team_id':'2390','player_id':pid,'player':'Receiver','status':p.ROSTER_UNVERIFIED}
+         for pid in ('5159175','5164365')]
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},stale)}
+  for pid in ('5159175','5164365'):
+   self.assertTrue(p.football_roster_verified(g,'2390',pid))
+   self.assertEqual(rows[pid]['status'],'Not listed')
+   self.assertFalse(p.football_projection_blocked(rows[pid]['status']))
+  self.assertTrue(p.football_projection_blocked(rows['5164331']['status']))
+  self.assertFalse(p.unavailable(rows['5164331']['status']))
+  self.assertNotIn('5160496',rows)
+  self.assertEqual(rows['5141593']['status'],'Probable')
+  self.assertEqual(rows['5226976']['status'],'Doubtful')
+  self.assertEqual(rows['5156998']['status'],'Out')
+  self.assertTrue(p.cfp_team_projection({'event_id':g['id'],'player_id':'5141593'})['availability_uncertain'])
+  self.assertTrue(p.cfp_team_projection({'event_id':g['id'],'player_id':'5160496'})['availability_uncertain'])
+  # A confirmed newer absence takes precedence over membership or provisional availability.
+  out={**stale[0],'status':'Out'}
+  self.assertEqual(next(r for r in p.reconcile_football_availability({},g,{},[out]) if r['player_id']=='5159175')['status'],'Out')
+  newer={'event_id':g['id'],'team_id':'2390','player_id':'5160496','player':'Mallory','status':'Out'}
+  self.assertEqual(next(r for r in p.reconcile_football_availability({},g,{},[newer]) if r['player_id']=='5160496')['status'],'Out')
+  other={'id':'NCAAF:later','sport':'NCAAF','home':{'id':'254'},'away':{'id':'2390'}}
+  self.assertEqual(p.reconcile_football_availability({},other,{},[]),[])
+
+ def test_allar_first_start_role_hold_does_not_make_prop(self):
+  g={'id':p.PIT_TEN_FIXTURE,'sport':'NFL','home':{'id':'10'},'away':{'id':'23'}}
+  p.reconcile_football_availability({},g,{},[])
+  self.assertEqual(g['confirmed_qb']['23']['player_id'],'4714771')
+  for pid in (None,'4714771','4429955'):
+   self.assertTrue(p.cfp_team_projection({'event_id':g['id'],'player_id':pid})['availability_uncertain'])
+  self.assertNotIn('availability_uncertain',p.cfp_team_projection({'event_id':g['id'],'player_id':'other'}))
+
  def test_patriots_monday_gameday_confirmation_keeps_workload_hold(self):
   game={'id':p.NE_KC_FIXTURE,'sport':'NFL','start':'2026-12-22T01:15Z',
         'home':{'id':'12'},'away':{'id':'17'}}
@@ -535,7 +654,14 @@ class PairedTotalLearningRegression(unittest.TestCase):
  def test_half_point_totals_keep_complementary_forecasts_and_prices(self):
   for sport,line,over,prices,offset in (
    ('NCAAB',142.5,.53858,(-110,-110),-.0153275),
-   ('EPL',2.5,.45109,(-110,-115),.005647)):
+   ('EPL',2.5,.45109,(-110,-115),.005647),
+   ('NCAAF',59.5,.53818,(-110,-110),.014852384615384616),
+   ('NCAAF',43.5,.60454,(-110,-110),.014852384615384616),
+   ('NCAAF',44.5,.64769,(-105,-115),.014852384615384616),
+   ('NCAAF',43.5,.66303,(-110,-110),.014852384615384616),
+   ('NCAAF',60.5,.51762,(-108,-112),.0217911363636364),
+   ('NFL',51.5,.41233,(-110,-110),-.01738805)):
+
    with self.subTest(sport=sport):
     rule={sport+'|Total':{'conditional_probability_offset':offset}}
     rows=[]
@@ -555,6 +681,33 @@ class PairedTotalLearningRegression(unittest.TestCase):
    row={'sport':'NCAAB','market':market,'side':'Over','line':line,'probability':.54,'odds':-110}
    p.ai_record.apply(row,{'NCAAB|'+market:{'conditional_probability_offset':-.01}})
    self.assertAlmostEqual(row['probability'],.53)
+
+ def test_college_football_noncomplementary_markets_keep_existing_path(self):
+  # Guard only no-push half-point team totals, not pushes, props or spreads.
+  for sport,market,line,push,player in (
+   ('NCAAF','Total',59,0.03,None),
+   ('NCAAF','Total',59.5,0.01,None),
+   ('NCAAF','Total',59.5,0,'player'),
+   ('NCAAF','Spread',4.5,0,None),
+   ('NFL','Total',59,0.03,None),('NFL','Spread',4.5,0,None),('NHL','Total',5.5,0,None)):
+   with self.subTest(sport=sport,market=market,line=line,push=push,player=player):
+    row={'sport':sport,'market':market,'side':'Over','line':line,
+         'probability':.54,'push_probability':push,'player_id':player,'odds':-110}
+    p.ai_record.apply(row,{sport+'|'+market:{'conditional_probability_offset':.01}})
+    self.assertAlmostEqual(row['probability'],.54+.01*(1-push))
+    self.assertEqual(row['push_probability'],push)
+    self.assertEqual(row['odds'],-110)
+
+ def test_fiesta_overlay_cannot_promote_negative_return_total(self):
+  prob=.51762;odds=-108
+  row={'sport':'NCAAF','market':'Total','line':60.5,'side':'Over','sample':10,'odds':odds,
+       'probability':prob,'fair_odds':p.fair(prob),'expected_roi_pct':round((prob*p.dec(odds)-1)*100,2)}
+  self.assertLess(row['expected_roi_pct'],0)
+  self.assertGreater((prob+.0217911363636364)*p.dec(odds)-1,0)
+  p.ai_record.apply(row,{'NCAAF|Total':{'conditional_probability_offset':.0217911363636364}})
+  self.assertEqual(p.ai_record.choose([row]),[])
+  self.assertEqual(row['odds'],-108)
+  self.assertEqual(row['line'],60.5)
 
 class LegacySoccerMoneylineRegression(unittest.TestCase):
  def test_quoted_three_way_market_remains_visible_without_two_way_model(self):
@@ -659,6 +812,36 @@ class FootballRushingRegression(unittest.TestCase):
   self.assertIn(6,p.FOOTBALL_RECEPTION_SCHEMAS)
   self.assertIn(p.FOOTBALL_BOX_SCHEMA,p.FOOTBALL_RECEPTION_SCHEMAS)
 
+class CurrentQuotedCardRegression(unittest.TestCase):
+ def test_current_cards_keep_threshold_and_quote_together_and_preserve_results(self):
+  import copy
+  def row(eid,sport,market,side,line,odds,qualified=True,roi=4):
+   return dict(event_id=eid,sport=sport,market=market,side=side,line=line,odds=odds,
+    qualified=qualified,expected_roi_pct=roi,probability=.55,sample=12,flags=[],bookmaker='DraftKings')
+  nh='NCAAB:NewHaven';villa='EPL:AstonVilla';kings='NHL:Kings';nba='NBA:Knicks';other='MLB:control'
+  old=[row(nh,'NCAAB','Spread','away',38.5,-114),row(nh,'NCAAB','Total','Over',139.5,-111),
+       row(villa,'EPL','Spread','home',.5,-190),row(kings,'NHL','Moneyline','home',None,-102),
+       row(nba,'NBA','Moneyline','home',None,133),row(other,'MLB','Moneyline','home',None,110)]
+  snapshot=copy.deepcopy(old)
+  current={nh:[row(nh,'NCAAB','Spread','away',37.5,-107),row(nh,'NCAAB','Total','Over',140.5,-109,False)],
+    villa:[row(villa,'EPL','Spread','home',-.5,135,False,20)],
+    kings:[row(kings,'NHL','Moneyline','home',None,102)],nba:[row(nba,'NBA','Moneyline','home',None,179)]}
+  fixtures=[dict(id=e,sport=rows[0]['sport']) for e,rows in current.items()]+[dict(id=other,sport='MLB')]
+  choices={f['id']:p.current_ai_choices(f,current[f['id']]) for f in fixtures if f['id'] in current}
+  live=p.active_ai_selections(fixtures,old,choices,set())
+  self.assertEqual({(r['market'],r['line'],r['odds']) for r in live[nh]},
+    {('Spread',37.5,-107)})
+  both=p.current_ai_choices(fixtures[0],[current[nh][0],{**current[nh][1],'qualified':True}])
+  self.assertIn(('Total',140.5,-109),{(r['market'],r['line'],r['odds']) for r in both})
+  self.assertEqual(live[villa],[])
+  self.assertEqual(live[kings][0]['odds'],102)
+  self.assertEqual(live[nba][0]['odds'],179)
+  self.assertEqual(live[other],[old[-1]])
+  self.assertEqual(p.active_ai_selections(fixtures,old,{},set())[nh],[])
+  self.assertEqual(old,snapshot)
+  hold={**current[nh][0],'availability_uncertain':True}
+  self.assertEqual(p.current_ai_choices(fixtures[0],[hold]),[])
+
 class NeutralCourtRegression(unittest.TestCase):
  def test_explicit_neutral_site_keeps_market_sides_without_home_court(self):
   raw={'id':'cup','name':'Away at Home','date':'2026-12-12T01:00Z','competitions':[{
@@ -674,7 +857,7 @@ class NeutralCourtRegression(unittest.TestCase):
   for flag in (False,None,'false'):
    raw['competitions'][0]['neutralSite']=flag
    home=p.event(raw,'NBA')
-   self.assertFalse(p.uses_current_ai(home))
+   self.assertTrue(p.uses_current_ai(home))
    ph,pa=both(home)
    self.assertEqual((ph[1]['venue_adjustment'],pa[1]['venue_adjustment']),(1.5,-1.5))
    self.assertAlmostEqual(h[0]+a[0],ph[0]+pa[0])
