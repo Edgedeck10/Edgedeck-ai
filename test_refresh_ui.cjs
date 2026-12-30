@@ -194,3 +194,21 @@ console.log('Golf picks display with sourced prices and expire after the event')
  console.log('Whole-point spreads/totals no longer publish competing returns; half-point options are retained');
  console.log('Champions League Line Lab retains published win, push and fair odds; price-only edge is push-adjusted');
 })().catch(err=>{console.error(err);process.exitCode=1});
+
+// Matchday tiles cannot substitute fair prices or frozen ledger prices.
+const matchday={report:{recommendations:[],ai_selections:{},game_coverage:{'NFL:1':{ai_picks:2}}},legacySoccerMoneyline:r=>r.sport==='EPL'&&r.market==='Moneyline',esc:s=>String(s??'').replaceAll('<','&lt;'),fmt:String,odd:n=>n>0?'+'+n:String(n),date:String,safeUrl:s=>s.startsWith('https://')?s:'#',document:{addEventListener(){}},active:()=>true,footballWholeTeamLine:r=>r.sport==='NFL'&&Number.isInteger(r.line)&&['Total','Spread'].includes(r.market)};
+vm.createContext(matchday);
+vm.runInContext(src.slice(src.indexOf('let matchdayMarketIndexRef'),src.indexOf('function gamePickSection(')),matchday);
+const fixture={id:'NFL:1',sport:'NFL',start:'2027-01-03T18:00Z',home:{name:'Colts',abbr:'IND',record:'8-8'},away:{name:'Titans',abbr:'TEN'}};
+const base={id:'old',selection:'Colts',event_id:'NFL:1',sport:'NFL',market:'Spread',side:'home',line:-3.5,odds:-105,bookmaker:'DraftKings',observed_at:'2026-12-30T18:00Z'};
+matchday.report.recommendations=[base,{...base,id:'fresh',line:-4.5,odds:-110,observed_at:'2026-12-30T19:00Z'}, {...base,side:'away',line:4.5,odds:105},{...base,market:'Moneyline',side:'away',line:null,odds:null,fair_odds:160},{...base,market:'Total',side:'Over',line:43.5,odds:-112},{...base,player_id:'ignore',market:'Total',side:'Under',line:30.5,odds:-199}];
+matchday.report.ai_selections={'NFL:1':[{...base,line:-2.5,odds:-125}]};
+const header=matchday.matchdayHeader(fixture);
+for(const fragment of ['Colts','Titans','2 AI picks','-4.5','-110','+4.5','+105','O 43.5','-112','DraftKings','No observed quote','Tap for analysis'])assert(header.includes(fragment),fragment);
+for(const fragment of ['-2.5','-125','+160','-199'])assert(!header.includes(fragment),fragment);
+assert.match(matchday.matchdayActions(fixture),/data-matchday-analyze="fresh"/);
+assert(!matchday.matchdayActions(fixture).includes('-2.5'));
+matchday.report.recommendations=[];
+assert.match(matchday.matchdayHeader(fixture),/No observed team prices/);
+assert.match(matchday.matchdayHeader({...fixture,prices:{lines:[]}}),/AI picks · up to 10/);
+console.log('Interactive matchday summary keeps exact current observed quotes separate from forecasts');

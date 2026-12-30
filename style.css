@@ -16,3 +16,119 @@ body{background:linear-gradient(135deg,#0c2340 0%,#102c42 55%,#0c493b 100%);back
 
 
 .game-picks{background:#fff;color:#0c2340;border:1px solid #c6a64b;border-radius:12px;margin:10px 0;padding:14px}.game-picks>summary{cursor:pointer;font-size:.95rem}.game-pick{border-top:2px solid #d9bd63;padding:16px 0}.game-pick select,.game-pick input,.game-basket input{width:100%;margin:6px 0}.game-pick input[type=checkbox]{width:auto}.game-basket{background:#f1f6f4;padding:14px;border-radius:10px}.game-pick-board{margin:18px 0}
+
+/* Matchday experience: compact fixtures, thumb-friendly filters and navigation. */
+:root{--navy:#0c2340;--navy2:#153a48;--green:#166a4b;--gold:#d4af37;--gold-light:#f4e6ae;--text:#142b43;--muted:#52677a;--line:#d8e0e5}
+body{background:linear-gradient(160deg,#0a213d 0%,#102f43 65%,#0b4438 100%);font-variant-numeric:tabular-nums}
+header{background:linear-gradient(100deg,#091d37,#103744 75%,#15543f);padding-top:14px;padding-bottom:14px;border-bottom:3px solid var(--gold)}
+.crest{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:10px;padding:5px;background:#ffffff0c;flex-shrink:0}
+.brand{font-size:24px;letter-spacing:1.6px}.brand small{letter-spacing:1.4px}
+.header-right{color:#e7eef2}.header-right .outline{border-color:#ffffff60}
+.shell{padding-top:18px}.notice{color:#dce6ee}.notice.warn{color:#fff0b9}.notice.error{color:#ffd1c9}
+.tabs{border-radius:12px;top:0;padding:5px;gap:4px;box-shadow:0 6px 20px #05182733;margin-bottom:14px;background:#0e3541;border:1px solid #c8a74a66;scrollbar-width:none}
+.tabs::-webkit-scrollbar,.sports-rail::-webkit-scrollbar,.market-rail::-webkit-scrollbar,.date-rail::-webkit-scrollbar{display:none}
+.tabs button{border-radius:8px;border-bottom:0;padding:11px 13px;font-size:12px}
+.tabs button.active{color:#132c3a;background:linear-gradient(115deg,#c8a13c,#f4e4a4);box-shadow:0 1px 7px #091b2d40}
+.sport-browser{padding:0;margin:10px 0 20px;border-color:#d5e0df;border-radius:13px;box-shadow:0 3px 14px #04172924}
+.sports-rail{padding:10px 12px;gap:8px;scrollbar-width:none;overscroll-behavior-x:contain}
+.sport-tab{flex:0 0 112px;min-width:112px;min-height:78px;padding:8px 6px;gap:2px;border-radius:10px;background:#f4f7f5;border-color:#dce5e2}
+.sport-tab>span{font-size:21px;line-height:1.25}.sport-tab b{font-size:11px;line-height:1.25}.sport-tab small{font-size:9px;color:#52677a;white-space:nowrap}
+.sport-tab.active{background:#e7f1ed;border-color:#176b4a;box-shadow:inset 0 -3px 0 var(--green)}
+.sport-summary{padding:10px 12px;background:#f7faf9}.sport-summary h3{font-size:14px;margin:2px 0}.sport-summary p{font-size:11px;margin:2px 0}
+.section-head{margin-bottom:12px}.section-head h2{font-size:28px;margin:4px 0}.section-head p{margin:4px 0;line-height:1.45}
+.section-head .eyebrow{color:var(--gold-light)}.section-head>.outline{color:white;border-color:#8da5b8}
+.board-controls{background:#fff;border-radius:13px;border:1px solid #d5dfe3;padding:12px;box-shadow:0 3px 18px #03162522}
+.board-search{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.board-search .search{grid-column:1/-1;font-size:11px;text-transform:uppercase;letter-spacing:.8px;font-weight:800;color:var(--muted)}
+.board-search input{font-size:16px;min-height:46px;padding:12px;background:#f6f8fa}
+.board-search button{font-size:12px;min-height:46px;padding:10px 12px;border-color:#cbd9d7;white-space:nowrap}
+.date-rail{display:flex;gap:6px;padding:11px 0 5px;overflow-x:auto;scrollbar-width:none}
+.date-chip{white-space:nowrap;background:#f2f5f7;border:1px solid #dce3e6;color:#234259;padding:8px 15px;border-radius:8px;min-height:44px;font-size:12px}
+.date-chip.active{background:#176b4a;border-color:#176b4a;color:#fff}
+.filter-sheet{margin:2px 0 0;border-top:1px solid #e6ebee;padding-top:4px}
+.filter-sheet>summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:8px;padding:7px 2px;color:#213c50;font-size:13px}
+.filter-sheet>summary::after{content:"⌄";font-size:18px;margin-left:4px}.filter-sheet[open]>summary::after{transform:rotate(180deg)}
+.filter-badge{margin-left:auto;padding:3px 9px;border-radius:7px;background:#e8f2ed;color:#176b4a;font-weight:800;font-size:11px}
+.filter-sheet .toolbar{padding:6px 0 8px;border:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.filter-sheet .toolbar label{font-size:10px}.filter-sheet .filterline{padding:8px 0 0;margin:0;border-radius:0;background:none;border-top:1px solid #e4ebee}
+.filter-sheet .filterline label{font-size:12px;min-height:44px}
+.market-heading{color:#fff}.market-heading p{color:#c9d9e3}.market-rail{padding:8px 0;scrollbar-width:none;gap:6px}.market-rail .chip{min-height:42px;padding:7px 12px;font-size:12px}
+.market-rail .chip.active,.quick .chip.active{background:#176b4a;border-color:#a8d4be;color:#fff}
+.quick{padding:7px 8px;border-radius:10px;background:#edf3f1;gap:5px}
+.quick .chip{min-height:40px;border-radius:8px}
+.game-pick-board{scroll-margin-top:72px;margin:20px 0}.game-pick-board>h3{color:#fff;font-size:19px;margin:4px 0 8px}.game-pick-board>p{color:#d1e0e8}
+.game-picks{margin:8px 0;background:#fff;border-radius:12px;border:1px solid #d5e0e4;padding:0;box-shadow:0 4px 16px #04162825;overflow:hidden}
+.game-picks[open]{border-color:#b19b52;box-shadow:0 5px 24px #03152635}
+.game-picks>summary.matchday-summary{display:block;list-style:none;padding:12px;cursor:pointer;line-height:1.25}
+.matchday-summary::-webkit-details-marker{display:none}
+.matchday-summary:focus-visible{outline-offset:-4px;border-radius:12px}
+.matchday-meta,.matchday-source{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.matchday-meta{margin-bottom:8px;min-height:18px}.matchday-league{font-size:11px;font-weight:750;color:#425a6e;overflow-wrap:anywhere}
+.matchday-count{display:flex;align-items:center;gap:6px;font-size:11px;color:#176b4a;font-weight:800;white-space:nowrap}
+.matchday-open{font-size:17px;line-height:1;display:inline-block;color:#176b4a}
+.game-picks[open] .matchday-open{transform:rotate(180deg)}
+.matchday-grid{display:grid;grid-template-columns:minmax(110px,1.6fr) repeat(3,minmax(57px,.65fr));gap:6px;align-items:stretch}
+.market-caption{font-size:10px;color:#607485;text-transform:uppercase;font-weight:800;text-align:center;letter-spacing:.2px;padding:2px 0}
+.matchday-team{display:flex;align-items:center;gap:7px;min-width:0;padding:5px 0}
+.matchday-team img,.team-initial{flex-shrink:0;width:29px;height:29px;object-fit:contain;background:#f4f7f8;border-radius:5px}
+.team-initial{display:grid;place-items:center;font-size:10px;color:#315063;font-weight:800}
+.matchday-team>span:last-child{min-width:0}
+.matchday-team b,.matchday-team small{display:block;overflow-wrap:anywhere}
+.matchday-team b{font-size:13px;line-height:1.2}.matchday-team small{font-size:10px;font-weight:500;color:#65798a}
+.quote-tile{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:47px;padding:5px 3px;background:#eaf3ef;color:#1e6247;border:1px solid #bfd8cc;border-radius:7px;font-size:13px;line-height:1.2}
+.quote-tile b{font-size:14px;line-height:1.15}.quote-tile small{color:#3c5c51;font-size:10px;font-weight:700}.quote-tile.unavailable{background:#f3f6f7;border-color:#e0e7e9;color:#86949e}
+.matchday-source{margin-top:10px;color:#607383;font-size:10px;font-weight:500;flex-wrap:wrap}.matchday-source>span{color:#176b4a;font-weight:800;white-space:nowrap}
+.matchday-plain{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#0c2340}
+.game-picks>.callout,.game-picks>p,.game-picks>[data-game-picks-body]{margin:0 12px 12px}
+.game-picks>[data-game-picks-body]{padding:10px 0 0}
+.game-picks[open]>summary{border-bottom:1px solid #e2e9ec;background:#fbfcfc}
+.game-pick{border-top:1px solid #d9e3e4;padding:15px 0}
+.game-pick>label:first-child{display:flex;align-items:center;gap:8px;color:#142b43;font-size:14px;min-height:44px}
+.game-pick>label:first-child input[type=checkbox]{width:20px;height:20px;min-height:20px;flex-shrink:0}
+.game-pick select{font-size:13px;background:#f6f9fa}
+.game-basket{padding:13px;border:1px solid #c9ddd3}
+.pick{border-top:3px solid #c4a13c;padding:16px;border-radius:12px}
+.pick-actions button{min-height:44px}.pick-actions .gold{background:#176b4a;color:#fff;border-color:#176b4a;box-shadow:none}
+.resultsline{color:#d1e0e8;scroll-margin-top:70px}.resultsline strong{color:#fff}
+.cards .game{border-color:#d9e3e4}
+.mobile-nav{display:none}
+#toast{bottom:25px}
+@media(hover:hover){.game-picks>summary:hover{background:#f5faf8}.quote-tile:not(.unavailable):hover{border-color:#176b4a}.game-picks:hover{border-color:#b7ad80}}
+@media(max-width:650px){
+ body{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+ header{padding:12px;gap:10px;flex-wrap:nowrap;align-items:center}
+ .brand{font-size:19px;gap:7px;letter-spacing:.8px}.brand small{font-size:8px;letter-spacing:.8px}.crest{width:37px;height:37px}
+ .header-right{width:auto;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:145px;font-size:10px;text-align:right}
+ .header-right .outline{min-height:34px;padding:5px 9px;font-size:10px}
+ .shell{padding:12px 10px}.tabs{margin:0 0 13px;padding:4px}
+ .tabs button{font-size:11px;padding:10px 11px;min-height:44px}
+ .section-head h2{font-size:23px}.section-head p{font-size:12px}
+ .sport-tab{flex-basis:94px;min-width:94px;min-height:67px;gap:2px}.sport-tab b{font-size:10px}.sport-tab small{font-size:9px}
+ .board-controls{padding:10px}.board-search{gap:6px}.board-search button{font-size:10px;padding:8px}.board-search input{font-size:16px;padding:10px 9px;min-width:0}
+ .filter-sheet .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.filter-sheet .toolbar select{font-size:13px}
+ .filter-sheet .toolbar label:last-child{grid-column:1/-1}
+ .date-chip{min-height:44px;font-size:12px;flex:1}
+ .market-heading h3{font-size:16px}.market-rail .chip{min-height:44px}
+ .game-picks>summary.matchday-summary{padding:10px}
+ .matchday-grid{grid-template-columns:minmax(98px,1.65fr) repeat(3,minmax(49px,.7fr));gap:4px}
+ .matchday-team{gap:5px}.matchday-team img,.team-initial{width:24px;height:24px}.matchday-team b{font-size:12px}
+ .market-caption{font-size:9px}.quote-tile{min-height:44px;padding:5px 2px}.quote-tile b{font-size:13px}.quote-tile small{font-size:10px}
+ .matchday-source{font-size:9px;gap:4px}
+ .mobile-nav{position:fixed;bottom:0;left:0;right:0;padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px));z-index:16;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:#0d2a3c;border-top:1px solid #d4af3780;box-shadow:0 -4px 18px #04162733}
+ .mobile-nav button{background:none;border:1px solid transparent;color:#d3dfe6;min-height:54px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 1px;font-size:10px;white-space:nowrap}
+ .mobile-nav button>span{font-size:22px;font-weight:700;line-height:1.1;color:#d3dfe6}
+ .mobile-nav button.active{background:#e9f1ed;color:#154a39;border-color:#9fc4b3}
+ .mobile-nav button.active>span{color:#176b4a}
+ .mobile-studio-icon{position:relative}.mobile-studio-icon i{font-size:9px;font-style:normal;background:var(--gold-light);color:#0c2340;border-radius:10px;padding:2px 5px;position:absolute;top:-4px;right:-13px}
+ #toast{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:355px){.matchday-grid{grid-template-columns:minmax(82px,1.5fr) repeat(3,minmax(43px,.75fr));gap:3px}.matchday-team img,.team-initial{display:none}.matchday-team b{font-size:11px}.quote-tile b{font-size:12px}.board-search button{padding:6px}}
+.matchday-actions{padding:12px;border-bottom:1px solid #dfe6e9;background:#f8faf9}
+.matchday-actions>.small{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;color:#465c6b}
+.matchday-actions>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.quote-action{display:grid;grid-template-columns:1fr auto;gap:2px 6px;align-items:center;text-align:left;background:white;border:1px solid #c2dbd0;padding:9px;min-height:55px;color:#176b4a;font-size:12px}
+.quote-action span{min-width:0;overflow-wrap:anywhere;color:#294558;font-size:11px}
+.quote-action b{font-size:14px}.quote-action small{grid-column:1/-1;color:#176b4a;font-size:10px;text-align:right}
+.matchday-actions>p{margin:8px 0 0}
+.game-pick:has(input[data-game-select]:checked){background:#f4faf7;border-radius:8px;box-shadow:inset 3px 0 #176b4a}
+@media(max-width:650px){.matchday-actions>div{grid-template-columns:repeat(2,minmax(0,1fr))}.quote-action{min-height:56px;padding:9px}}
