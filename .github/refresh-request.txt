@@ -1,0 +1,2 @@
+2026-12-31T23:55:00Z
+Manual pregame refresh requested after scheduled feed delay. Updated only to trigger the existing refresh workflow; no model or history changes.
