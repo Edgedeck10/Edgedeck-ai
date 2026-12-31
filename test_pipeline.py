@@ -415,11 +415,11 @@ class CFPAvailabilityRegression(unittest.TestCase):
   for eid,home,away,blocked,other in (
    (p.MUSIC_FIXTURE,'96','213',[('4918099','Minchey','96'),('5244730','Ponatoski','96'),
     ('4899484','Rappleyea','213'),('4912067','Sowell','213')],('other','Other Runner','213')),
-   (p.RELIA_FIXTURE,'158','57',[('5079322','Jadan Baugh','57'),('5303826','Chieca','57')],('other','Nebraska Runner','158')),
+   (p.RELIA_FIXTURE,'158','57',[('5079322','Jadan Baugh','57'),('5303826','Chieca','57'),('5295814','Jones','57')],('other','Nebraska Runner','158')),
    (p.TEXAS_BOWL_FIXTURE,'142','239',[('5141684','Austin Simmons','142'),('5079555','DJ Lagway','239'),
-    ('5195300','Matt Zollers','142'),('5145459','Nate Bennett','239')],('other','Other Runner','239')),
+    ('5195300','Matt Zollers','142'),('5145459','Nate Bennett','239'),('4870869','Norfleet','142')],('other','Other Runner','239')),
    (p.SUN_FIXTURE,'26','2567',[('4870843','Melin Ohrstrom','2567'),('5084084','Jennings','2567'),
-    ('4899368','Raphael','2567')],('other','Other Runner','26'))):
+    ('4899368','Raphael','2567'),('4870954','Pittman','2567'),('5155519','Smith','2567')],('other','Other Runner','26'))):
    game={'id':eid,'sport':'NCAAF','event':'Bowl','start':(p.NOW+dt.timedelta(days=1)).isoformat(),
     'day':(p.NOW+dt.timedelta(days=1)).date().isoformat(),'source_url':'https://example.test/game',
     'home':{'id':home,'name':'Home'},'away':{'id':away,'name':'Away'}}
@@ -439,11 +439,26 @@ class CFPAvailabilityRegression(unittest.TestCase):
    self.assertTrue(props)
    self.assertEqual({r['player_id'] for r in props},{other[0]})
    td=p.anytime_touchdowns(events,game,boxes,statuses,first)
+   first_rank=p.rank_touchdowns(p.touchdown_pool(events,game,boxes,statuses,first),'first_td_probability')
+   self.assertEqual({r['player_id'] for r in first_rank},{other[0]})
    self.assertEqual({r['player_id'] for r in td},{other[0]})
    self.assertTrue(td[0]['first_td_history'])
    self.assertGreater(td[0]['probability'],0)
    self.assertGreater(td[0]['first_td_probability'],0)
    self.assertEqual((boxes,first),prior)
+
+ def test_independent_first_touchdown_rankings(self):
+  pool=[{'player_id':'a','probability':.70,'first_td_probability':.12},
+        {'player_id':'b','probability':.65,'first_td_probability':.15},
+        {'player_id':'c','probability':.60,'first_td_probability':.22}]
+  self.assertEqual([r['player_id'] for r in p.rank_touchdowns(pool,'probability')],['a','b'])
+  self.assertEqual([r['player_id'] for r in p.rank_touchdowns(pool,'first_td_probability')],['c','b'])
+  self.assertEqual([r['player_id'] for r in pool],['a','b','c'])
+ def test_ravens_walker_ir_scoped(self):
+  g={'id':'NFL:401873156','sport':'NFL','home':{'id':'4'},'away':{'id':'33'}}
+  rows=p.reconcile_football_availability({},g,{},[])
+  self.assertTrue(p.football_projection_blocked(next(r['status'] for r in rows if r['player_id']=='4696882')))
+  self.assertFalse(p.reconcile_football_availability({},dict(g,id='NFL:later'),{},[]))
 
  def test_dec31_confirmed_absences_and_replacement_holds(self):
   for eid,home,away,absent,uncertain in (

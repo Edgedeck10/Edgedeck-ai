@@ -431,14 +431,15 @@ function tdOdds(value){return Number.isFinite(value)?(value>0?'+':'')+value:'—
 function touchdownCandidates(g){
  if(!['NFL','NCAAF'].includes(g.sport))return '';
  const rows=report.td_candidates?.[g.id]||[];
- return `<div class="callout"><b>Anytime TD candidates</b>${rows.length?rows.map((r,i)=>{
+ const first=report.first_td_candidates?.[g.id]||[];
+ const cards=(list,firstMarket)=>list.length?list.map((r,i)=>{
   const history=r.first_td_history||[];
-  return `<div><p class="small"><b>${i+1}. ${esc(r.player)} · ${pct(r.probability)} anytime</b> · ${esc(r.team)} · fair odds ${tdOdds(r.fair_odds)}<br>
-  <b>First TD · ${Number.isFinite(r.first_td_probability)?pct(r.first_td_probability):'—'} · fair odds ${tdOdds(r.first_td_fair_odds)}</b><br>
+  return `<div><p class="small"><b>${i+1}. ${esc(r.player)} · ${pct(firstMarket?r.first_td_probability:r.probability)} ${firstMarket?'first TD':'anytime'}</b> · ${esc(r.team)} · fair odds ${tdOdds(firstMarket?r.first_td_fair_odds:r.fair_odds)}<br>
   ${r.tds} TDs on ${r.touches} touches over the last ${r.games} team box scores. Opponent ${r.defense_games?'allowed '+fmt(r.opponent_td_allowed)+' offensive TDs per game over '+r.defense_games+' games':'defensive sample unavailable'}. ${r.injury_status==='Not listed'?'':esc(r.injury_status)}</p>
   <details><summary>First TD history · ${r.first_td_games?`${history.length} in ${r.first_td_games} verified team games`:'awaiting verified scoring logs'}</summary>
   ${history.length?`<ul>${history.map(x=>`<li><a href="${safeUrl(x.url)}" target="_blank" rel="noopener">${esc(date(x.date))} · ${esc(x.matchup)}</a> · period ${esc(x.period)} · ${esc(x.clock)}<br>${esc(x.description)}</li>`).join('')}</ul>`:'<p class="small">No recorded first-TD occurrences in the available sample.</p>'}</details></div>`;
- }).join(''):'<p class="small">Awaiting usable box scores.</p>'}<small>${g.weather?.status==='Kickoff forecast used'?'Kickoff weather adjusts team scoring before ranking TD candidates. ':''}Probabilities are uncalibrated. Fair odds are estimated without sportsbook prices.</small></div>`;
+ }).join(''):'<p class="small">Awaiting usable box scores.</p>';
+ return `<div class="callout"><b>Anytime TD candidates</b>${cards(rows,false)}<b>First TD candidates</b>${cards(first,true)}<small>${g.weather?.status==='Kickoff forecast used'?'Kickoff weather adjusts team scoring before ranking TD candidates. ':''}Probabilities are uncalibrated. Fair odds are estimated without sportsbook prices.</small></div>`;
 }
 function renderTouchdowns(){
  const league=$('tdLeague').value;

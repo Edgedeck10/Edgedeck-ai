@@ -212,3 +212,9 @@ matchday.report.recommendations=[];
 assert.match(matchday.matchdayHeader(fixture),/No observed team prices/);
 assert.match(matchday.matchdayHeader({...fixture,prices:{lines:[]}}),/AI picks · up to 10/);
 console.log('Interactive matchday summary keeps exact current observed quotes separate from forecasts');
+
+const tdView={report:{td_candidates:{g:[{player:'Anytime A',probability:.7,first_td_probability:.1,team:'Home'}]},first_td_candidates:{g:[{player:'First C',probability:.6,first_td_probability:.25,team:'Away',first_td_history:[{date:'2026-12-12',matchup:'Prior game',period:1,clock:'12:00',description:'Score',url:'https://example.test'}],first_td_games:6}]}},esc:String,pct:x=>String(x),fmt:String,date:String,safeUrl:String};
+vm.createContext(tdView);vm.runInContext(src.slice(src.indexOf('function tdOdds('),src.indexOf('function renderTouchdowns(')),tdView);
+const tdMarkup=tdView.touchdownCandidates({id:'g',sport:'NFL'});
+assert(tdMarkup.includes('Anytime A · 0.7 anytime'));assert(tdMarkup.includes('First C · 0.25 first TD'));assert(tdMarkup.includes('2026-12-12'));assert(tdMarkup.includes('Prior game'));
+console.log('First touchdown ranked independently with verified history');

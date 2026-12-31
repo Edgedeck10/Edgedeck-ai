@@ -583,7 +583,7 @@ TEXAS_BOWL_QBS={'5195300','5145459'}
 SUN_FIXTURE='NCAAF:401874396'
 SUN_REPORT='https://sports.yahoo.com/college-football/articles/smu-faces-sun-bowl-roster-130004035.html'
 SUN_RAPHAEL='https://sports.yahoo.com/college-football/articles/smu-looks-8th-win-2026-191035216.html'
-SUN_NOTE='Melin Ohrstrom is out; Jennings and Raphael are not confirmed available for the Sun Bowl. Replacement workload is unvalidated; team estimates are research only.'
+SUN_NOTE='Melin Ohrstrom, Pittman and Smith are reported out; Jennings and Raphael are not confirmed available for the Sun Bowl. Replacement workload is unvalidated; team estimates are research only.'
 VEGAS_FIXTURE='NCAAF:401874430'
 VEGAS_REPORT='https://athlonsports.com/college-football/ole-miss-how-pete-golding-win-now-bowl-plan-shapes-vs-usc-las-vegas-bowl'
 VEGAS_NOTE='Frazier and Ray are ruled out; replacement rushing and receiving workloads are unvalidated. Team estimates are research only.'
@@ -665,6 +665,8 @@ CFP_KNOWN_STATUSES={
  ],
  (SUN_FIXTURE,'2567'):[
   ('4870843','Theo Melin Ohrstrom','TE','Out','Coach Lashlee confirmed opt-out',SUN_REPORT),
+  ('4870954','Randy Pittman Jr.','TE','Out','Multiple pregame reports identify absence','https://www.latimes.com/sports/newsletter/2026-12-31/usc-ucla-bowl-games'),
+  ('5155519','Yannick Smith','WR','Out','Multiple pregame reports identify absence','https://www.si.com/college/smu/football/smu-bowl-game-preview-as-smu-faces-no-15-ucla-in-el-paso-sun-bowl'),
  ],
  (VEGAS_FIXTURE,'145'):[
   ('5084286','Makhi Frazier','RB','Out','Coach Golding ruled out',VEGAS_REPORT),
@@ -824,7 +826,7 @@ def football_roster_verified(fixture,team_id,player_id):
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
  identity=(fixture.get('id'),str(team_id),player_id)
- return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548')} or (
+ return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548'),(RELIA_FIXTURE,'57','5295814')} or (
     identity[0]==TEXAS_BOWL_FIXTURE and (identity[1],player_id) in {('142','5195300'),('239','5145459')}) or (
     identity[:2]==(TT_CFP_FIXTURE,TT_TEAM) and player_id in TT_QBS and player_id!=TT_CONFIRMED_STARTER)
 
@@ -953,9 +955,16 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
     if not unavailable(prior.get('status')):
      record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,'Reported departures/uncertain bowl participation; no confirmed starter or workload',RESPONDER_LT_REPORT)
   if fixture['id']==RELIA_FIXTURE and tid=='57':
+   prior=by_player.get((tid,'5295814'),{})
+   if not unavailable(prior.get('status')):
+    record('5295814','Tramell Jones Jr.','QB',prior.get('status') or 'Not listed','Florida identifies Jones as the backup QB; no starter workload assumed','https://floridagators.com/news/2026/12/29/football-familiar-turf-unfamiliar-territory-for-gators-qb-griffin-buster-faulkner-aaron-philo-jon-sumrall-reliaquestbowl')
    prior=by_player.get((tid,'5295815'),{})
    if not unavailable(prior.get('status')):
     record('5295815','Duke Clark','RB',prior.get('status') or 'Not listed',RELIA_NOTE,RELIA_SOURCE)
+  if fixture['id']==TEXAS_BOWL_FIXTURE and tid=='142':
+   prior=by_player.get((tid,'4870869'),{})
+   if not unavailable(prior.get('status')):
+    record('4870869','Brett Norfleet','TE',BOWL_AVAIL_UNCONFIRMED,'Coach does not expect him to play; hold pending game-day confirmation','https://abc17news.com/sports/2026/12/30/mizzou-football-rolls-with-the-punches-ahead-of-2026-finale-in-texas-bowl/')
   if fixture['id']==TEXAS_BOWL_FIXTURE and tid in ('142','239'):
    pid,name,source=('5195300','Matt Zollers',MIZZOU_START) if tid=='142' else ('5145459','Nate Bennett',BAYLOR_START)
    prior=by_player.get((tid,pid),{})
@@ -990,6 +999,8 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
       'source_url':TT_DEPTH_CHART,'detail':detail,
       'eligibility_source_url':TT_ELIGIBILITY,'availability_source_url':CFP_REPORT}
     record(qb,'Thomas Castellanos','QB','Active',detail,TT_DEPTH_CHART)
+  if fixture['id']=='NFL:401873156' and tid=='33':
+   record('4696882','Devontez Walker','WR','Injured Reserve','Placed on IR December 19; team transaction log shows no activation','https://www.baltimoreravens.com/team/transactions/')
   if fixture['id']=='NFL:401873130' and tid=='19':
    record('4691889','Greg Desrosiers Jr.','RB','Released','Giants confirmed he was waived December 12',GIANTS_DESROSIERS)
   if fixture['id']=='NFL:401873134' and tid=='27':
@@ -1144,7 +1155,7 @@ def rushing_complete(records):
  rushers=[r['stats'] for r in records if 'Rushing yards' in r['stats'] or 'Carries' in r['stats']]
  return bool(rushers) and all(s.get('Carries') is not None for s in rushers)
 
-def anytime_touchdowns(events, fixture, boxes, injuries, first_scores=None):
+def touchdown_pool(events, fixture, boxes, injuries, first_scores=None):
  """Rank NFL scorers using offensive TD opportunity from completed box scores."""
  ranked=[]
  first_scores=first_scores or {}
@@ -1211,7 +1222,13 @@ def anytime_touchdowns(events, fixture, boxes, injuries, first_scores=None):
   historical_blend=(20*base+len(row['first_td_history']))/(20+row['first_td_games'])
   row['first_td_probability']=min(row['probability'],historical_blend)
   row['first_td_fair_odds']=fair(clip(row['first_td_probability'],.0001,.9999))
- return sorted(ranked,key=lambda r:(-r['probability'],r['player_id']))[:2]
+ return ranked
+
+def rank_touchdowns(pool, probability_key):
+ return sorted(pool,key=lambda r:(-r[probability_key],r['player_id']))[:2]
+
+def anytime_touchdowns(events, fixture, boxes, injuries, first_scores=None):
+ return rank_touchdowns(touchdown_pool(events,fixture,boxes,injuries,first_scores),'probability')
 
 def calibrate(history,key,p):
  # One immutable first forecast per event/entity/market/direction, fit past events only.
@@ -1716,7 +1733,9 @@ def main():
  report['golf_picks']=json.loads((ROOT/'golf-picks.json').read_text(encoding='utf-8'))
  report['next_gen_audit']=nextgen.audit(TODAY,box,cache)
  write('cache.json',cache)
- report['td_candidates']={e['id']:anytime_touchdowns(events,e,prediction_box,injuries,first_scores) for e in future if e['sport'] in ('NFL','NCAAF')}
+ td_pools={e['id']:touchdown_pool(events,e,prediction_box,injuries,first_scores) for e in future if e['sport'] in ('NFL','NCAAF')}
+ report['td_candidates']={eid:rank_touchdowns(pool,'probability') for eid,pool in td_pools.items()}
+ report['first_td_candidates']={eid:rank_touchdowns(pool,'first_td_probability') for eid,pool in td_pools.items()}
  football_rushing_audit={
   'imminent_boxes_pending':sum(cache['box_schema'].get(key)!=FOOTBALL_BOX_SCHEMA for key in urgent_football),
   'verified_boxes':sum(cache['box_schema'].get(key)==FOOTBALL_BOX_SCHEMA for key,event in events.items() if event['sport'] in football_weather.SPORTS),
