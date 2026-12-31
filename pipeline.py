@@ -13,6 +13,7 @@ import nextgen
 import feed_transport
 import football_weather
 import team_trial
+import game_simulation
 ROOT=pathlib.Path(__file__).parent; DATA=ROOT/'data'/'classic'; DATA.mkdir(parents=True,exist_ok=True)
 NOW=dt.datetime.now(dt.timezone.utc); TODAY=NOW.astimezone(ZoneInfo('America/Indiana/Indianapolis')).date()
 SPORTS={'NBA':'basketball/nba','NFL':'football/nfl','NHL':'hockey/nhl','MLB':'baseball/mlb','NCAAF':'football/college-football','NCAAB':'basketball/mens-college-basketball','WNBA':'basketball/wnba','EPL':'soccer/eng.1','MLS':'soccer/usa.1'}
@@ -1726,6 +1727,7 @@ def main():
  report['shadow_calibration']=ai_record.shadow_trial(ai_ledger,NOW.isoformat())
  trial_ledger=team_trial.record(cache,events,future,by_event,prediction_box,cache['box_schema'],NOW)
  report['team_model_trial']=team_trial.evaluate(trial_ledger,events,NOW)
+ report['game_simulation_trial']=game_simulation.run(cache,events,future,by_event,NOW)
  report['soccer_fixtures']=soccer_fixtures
  report['soccer_failed_days']=soccer_failed_days
  report['golf_tournaments']=golf_tournaments

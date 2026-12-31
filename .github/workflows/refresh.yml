@@ -29,7 +29,7 @@ jobs:
           python-version: '3.12'
       - name: Verify model and settlement logic
         run: |
-          python -m unittest test_pipeline.py test_actuarial.py
+          python -m unittest test_pipeline.py test_actuarial.py test_game_simulation.py
           node --check app.js
           node --check engine-ui.js
           node test_refresh_ui.cjs
