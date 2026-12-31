@@ -922,3 +922,31 @@ class CrossSportTrialRegression(unittest.TestCase):
   rows=[{'team_id':s,'stats':{'Pass attempts':35,'Carries':25}} for s in ('h','a')]
   self.assertEqual(v.measurements({'x':game},{'x':rows},{'x':6}),{})
   self.assertEqual(v.measurements({'x':game},{'x':rows},{'x':8}),{'x':(60,60)})
+
+class NewYearBowlAvailabilityRegression(unittest.TestCase):
+ def fixture(self,e,h,a):
+  return {'id':e,'sport':'NCAAF','home':{'id':h},'away':{'id':a}}
+ def test_reliaquest_texas_and_liberty_confirmed_absences_fixture_scoped(self):
+  for e,h,a,expected in (
+    (p.RELIA_FIXTURE,'57','158',{'5083370','5125593','5295811','5271234','4870978'}),
+    (p.TEXAS_BOWL_FIXTURE,'142','239',{'5295723'}),
+    (p.LIBERTY_FIXTURE,'99','66',{'5079420','5114311'})):
+   g=self.fixture(e,h,a)
+   known={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+   for pid in expected:
+    self.assertEqual(known[pid]['status'],'Out')
+    self.assertTrue(p.football_projection_blocked(known[pid]['status']))
+   self.assertEqual(p.reconcile_football_availability({},dict(g,id='NCAAF:later'),{},[]),[])
+ def test_first_responder_qb_and_roster_uncertainty(self):
+  g=self.fixture(p.RESPONDER_FIXTURE,'2348','235')
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+  for pid in ('5165807','5150998','5296376','5218381','5121453','5184630'):
+   self.assertTrue(p.football_projection_blocked(rows[pid]['status']))
+   self.assertFalse(p.unavailable(rows[pid]['status']))
+  self.assertEqual(g['confirmed_qb']['235']['player_id'],'5079548')
+  self.assertNotIn('2348',g['confirmed_qb'])
+  self.assertTrue(p.cfp_workload_unconfirmed(g,'235','5079548'))
+  for pid in (None,'5165807','5150998','5079548'):
+   self.assertTrue(p.cfp_team_projection({'event_id':g['id'],'player_id':pid})['availability_uncertain'])
+  self.assertTrue(p.cfp_team_projection({'event_id':p.LIBERTY_FIXTURE,'player_id':'5078810'})['availability_uncertain'])
+  self.assertFalse(p.cfp_team_projection({'event_id':'NCAAF:later','player_id':'5078810'}).get('availability_uncertain',False))

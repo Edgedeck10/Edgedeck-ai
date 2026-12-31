@@ -559,6 +559,16 @@ MUSIC_FIXTURE='NCAAF:401874428'
 MUSIC_KENTUCKY='https://abc7chicago.com/post/sources-kentuckys-kenny-minchey-expected-enter-portal-miss-music-city-bowl/20205830/'
 MUSIC_PSU='https://www.si.com/college/pennstate/football/penn-state-potentially-without-top-receiver-chase-sowell-for-music-city-bowl'
 MUSIC_NOTE='Minchey is reported likely to miss the game despite medical clearance; Ponatoski has two career snaps and is expected to start. Penn State is without Rappleyea and Sowell is questionable to doubtful. Replacement and team effects are unvalidated; research only.'
+RELIA_NEB_REPORT='https://www.si.com/college/nebraska/football/huskers-coordinators-rob-aurich-glenn-thomas-talk-florida-reliaquest-bowl-01maz3nnvz5m'
+RELIA_FLA_REPORT='https://floridagators.com/news/2026/12/30/football-gators-notebook-sumrall-says-nebraska-compares-favorably-to-sec-grahams-moment-singletons-recovery-more-tidbits-florida-vs-nebraska-reliaquest-bowl'
+TEXAS_KNIGHTEN_REPORT='https://www.si.com/college/baylor/football/spread-says-baylor-football-missouri-bowl-game-its-wrong-2026'
+RESPONDER_FIXTURE='NCAAF:401874433'
+RESPONDER_MEM_REPORT='https://gotigersgo.com/news/2026/12/28/football-memphis-travels-to-dallas-for-servpro-first-responder-bowl-against-louisiana-tech'
+RESPONDER_LT_REPORT='https://www.koogasports.com/college-football/louisiana-tech-bowl-opt-outs'
+RESPONDER_NOTE='Memphis confirms first collegiate start for Air Noland (nine season attempts); Louisiana Tech QB roles and receiver availability remain uncertain. Team and affected QB forecasts are research only.'
+LIBERTY_FIXTURE='NCAAF:401874395'
+LIBERTY_REPORT='https://www.audacy.com/wwl/local-sports/lsu/lsu-releases-two-deep-depth-chart-for-liberty-bowl-who-s-playing-and-who-s-sitting-out'
+LIBERTY_NOTE='LSU is without leading receiver Jackson Harris and TE Trey\'Dez Green; receiving workload redistribution is unvalidated. Team and affected QB estimates are research only.'
 RELIA_FIXTURE='NCAAF:401874429'
 RELIA_SOURCE='https://floridagators.com/news/2026/12/28/football-future-starts-at-home-for-clark-with-baugh-watching-reliaquest-bowl-jon-sumrall-duke-clark-jadan-baugh'
 RELIA_OUT='https://www.wcjb.com/2026/12/28/baugh-stockton-among-gators-not-play-reliaquest-bowl/'
@@ -633,13 +643,25 @@ CFP_INITIAL_QUARTERFINALS={
 CFP_KNOWN_STATUSES={
  (RELIA_FIXTURE,'57'):[
   ('5079322','Jadan Baugh','RB','Out','Confirmed not playing in the ReliaQuest Bowl',RELIA_OUT),
-  ('5303826','Evan Chieca','TE','Out','Confirmed not playing in the ReliaQuest Bowl',RELIA_OUT),
+  ('5303826','Evan Chieca','TE','Out','Confirmed not playing in the ReliaQuest Bowl',RELIA_FLA_REPORT),
+  ('5125593','Bailey Stockton','WR','Out','Florida confirms injured and unavailable',RELIA_FLA_REPORT),
+  ('5295811','Vernell Brown III','WR','Out','Florida confirms injured and unavailable',RELIA_FLA_REPORT),
+  ('5271234','Justin Williams','WR','Out','Florida confirms injured and unavailable',RELIA_FLA_REPORT),
+  ('4870978','Jaden Robinson','LB','Out','Florida confirms injured and unavailable',RELIA_FLA_REPORT),
+ ],
+ (RELIA_FIXTURE,'158'):[
+  ('5083370','Jacory Barney Jr.','WR','Out','Nebraska offensive coordinator media coverage confirms not with team in Tampa',RELIA_NEB_REPORT),
+ ],
+ (LIBERTY_FIXTURE,'99'):[
+  ('5079420',"Trey'Dez Green",'TE','Out','Reported absent from Liberty Bowl two-deep; preparing for draft',LIBERTY_REPORT),
+  ('5114311','Jackson Harris','WR','Out','Reported unavailable for Liberty Bowl after declaring for draft',LIBERTY_REPORT),
  ],
  (TEXAS_BOWL_FIXTURE,'142'):[
   ('5141684','Austin Simmons','QB','Out','Declared for draft; Zollers will start the bowl',MIZZOU_SIT),
  ],
  (TEXAS_BOWL_FIXTURE,'239'):[
   ('5079555','DJ Lagway','QB','Out','Baylor confirms new QB after Lagway departure',BAYLOR_SIT),
+  ('5295723','Caden Knighten','RB','Out','Baylor beat coverage reports absence',TEXAS_KNIGHTEN_REPORT),
  ],
  (SUN_FIXTURE,'2567'):[
   ('4870843','Theo Melin Ohrstrom','TE','Out','Coach Lashlee confirmed opt-out',SUN_REPORT),
@@ -802,7 +824,7 @@ def football_roster_verified(fixture,team_id,player_id):
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
  identity=(fixture.get('id'),str(team_id),player_id)
- return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730')} or (
+ return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548')} or (
     identity[0]==TEXAS_BOWL_FIXTURE and (identity[1],player_id) in {('142','5195300'),('239','5145459')}) or (
     identity[:2]==(TT_CFP_FIXTURE,TT_TEAM) and player_id in TT_QBS and player_id!=TT_CONFIRMED_STARTER)
 
@@ -829,6 +851,12 @@ def cfp_team_projection(row,statuses=()):
   row['availability_uncertain']=True
  if row.get('event_id')==MUSIC_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('4918099','5244730','4801299','4912067')):
   row['flags']=list(row.get('flags') or [])+[MUSIC_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==RESPONDER_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('5165807','5079548','5150998','5296376','5184630')):
+  row['flags']=list(row.get('flags') or [])+[RESPONDER_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==LIBERTY_FIXTURE and (not row.get('player_id') or row.get('player_id')=='5078810'):
+  row['flags']=list(row.get('flags') or [])+[LIBERTY_NOTE]
   row['availability_uncertain']=True
  if row.get('event_id')==RELIA_FIXTURE and (not row.get('player_id') or row.get('player_id')=='5295815'):
   row['flags']=list(row.get('flags') or [])+[RELIA_NOTE]
@@ -911,6 +939,19 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    prior=by_player.get((tid,'4912067'),{})
    if not unavailable(prior.get('status')):
     record('4912067','Chase Sowell','WR',BOWL_AVAIL_UNCONFIRMED,'Coach Campbell called him questionable to doubtful; not confirmed out',MUSIC_PSU)
+  if fixture['id']==RESPONDER_FIXTURE and tid=='235':
+   prior=by_player.get((tid,'5165807'),{})
+   if not unavailable(prior.get('status')):
+    record('5165807','Marcus Stokes','QB',BOWL_AVAIL_UNCONFIRMED,'Memphis officially names Noland starter; Stokes participation not established',RESPONDER_MEM_REPORT)
+   prior=by_player.get((tid,'5079548'),{})
+   if not unavailable(prior.get('status')):
+    fixture.setdefault('confirmed_qb',{})[tid]={'player_id':'5079548','player':'Air Noland','source_url':RESPONDER_MEM_REPORT,'detail':RESPONDER_NOTE}
+    record('5079548','Air Noland','QB',prior.get('status') or 'Not listed',RESPONDER_NOTE,RESPONDER_MEM_REPORT)
+  if fixture['id']==RESPONDER_FIXTURE and tid=='2348':
+   for pid,name,pos in (('5150998','Blake Baker','QB'),('5296376','Trey Kukuk','QB'),('5218381','Jalen Mickens','WR'),('5121453','Eli Finley','TE'),('5184630','Jackson Bradley','QB')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,'Reported departures/uncertain bowl participation; no confirmed starter or workload',RESPONDER_LT_REPORT)
   if fixture['id']==RELIA_FIXTURE and tid=='57':
    prior=by_player.get((tid,'5295815'),{})
    if not unavailable(prior.get('status')):
