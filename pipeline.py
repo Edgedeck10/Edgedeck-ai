@@ -1002,6 +1002,13 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
     record(qb,'Thomas Castellanos','QB','Active',detail,TT_DEPTH_CHART)
   if fixture['id']=='NFL:401873156' and tid=='33':
    record('4696882','Devontez Walker','WR','Injured Reserve','Placed on IR December 19; team transaction log shows no activation','https://www.baltimoreravens.com/team/transactions/')
+  if fixture['id']=='NFL:401873156':
+   inactive={
+    '33':(('4694334','Keyon Martin','CB'),('4565311','Aeneas Peebles','DT'),('4432661','Rayshaun Benny','DT')),
+    '4':(('4689117','Brian Parker II','OT'),('5081542','Landon Robinson','DT')),
+   }
+   for pid,name,pos in inactive.get(tid,()):
+    record(pid,name,pos,'Inactive','Official Dec. 31 game-day inactive','https://www.bengals.com/news/bengals-ravens-inactives-week-17-2026')
   if fixture['id']=='NFL:401873130' and tid=='19':
    record('4691889','Greg Desrosiers Jr.','RB','Released','Giants confirmed he was waived December 12',GIANTS_DESROSIERS)
   if fixture['id']=='NFL:401873134' and tid=='27':

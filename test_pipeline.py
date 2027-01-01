@@ -458,6 +458,11 @@ class CFPAvailabilityRegression(unittest.TestCase):
   g={'id':'NFL:401873156','sport':'NFL','home':{'id':'4'},'away':{'id':'33'}}
   rows=p.reconcile_football_availability({},g,{},[])
   self.assertTrue(p.football_projection_blocked(next(r['status'] for r in rows if r['player_id']=='4696882')))
+  self.assertEqual({r['player_id'] for r in rows if r['status']=='Inactive'},
+    {'4694334','4565311','4432661','4689117','5081542'})
+  stale=[{'player_id':'4694334','player':'Keyon Martin','position':'CB','team_id':'33','event_id':g['id'],'status':'Active'}]
+  self.assertEqual(next(r['status'] for r in p.reconcile_football_availability({},g,{},stale) if r['player_id']=='4694334'),'Inactive')
+  self.assertNotIn('4362238',{r['player_id'] for r in rows if p.unavailable(r['status'])})
   self.assertFalse(p.reconcile_football_availability({},dict(g,id='NFL:later'),{},[]))
 
  def test_dec31_confirmed_absences_and_replacement_holds(self):
