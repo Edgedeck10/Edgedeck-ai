@@ -529,6 +529,20 @@ BOWL_AVAIL_UNCONFIRMED='Bowl availability unconfirmed'
 HOU_PHI_FIXTURE='NFL:401873140'
 PHI_QBS={'4360698','4685201'}
 PHI_QB_NOTE='Philadelphia’s starting QB and workload are unconfirmed. Team and affected QB estimates are research only.'
+SF_PHI_FIXTURE='NFL:401873170'
+SF_PHI_QBS={'4685201','4879250','4360698'}
+PHI_IR_SOURCE='https://www.philadelphiaeagles.com/news/eagles-place-saquon-barkley-joe-milton-and-byron-young-on-injured-reserve-aj-dillon-keyshawn-james-newby-zion-wilson'
+SF_PHI_QB_SOURCE='https://www.philadelphiaeagles.com/news/nick-sirianni-eagles-could-play-both-tanner-mckee-cole-payton-at-49ers'
+SF_PHI_QB_NOTE='Sirianni identifies Tanner McKee as the current starter but may use Cole Payton packages; workload split unconfirmed. Team and QB estimates are research only.'
+CITRUS_FIXTURE='NCAAF:401874432'
+CITRUS_REPORT='https://www.si.com/college/oklahoma/football/which-oklahoma-freshmen-have-thrived-in-bowl-game-practices-01mb52rncej3'
+CITRUS_NOTE='Oklahoma receiver and running-back availability is uncertain; team estimates are research only until workload is established.'
+ARIZONA_FIXTURE='NCAAF:401923399'
+ARIZONA_OHIO_REPORT='https://web11.rotowire.com/cfootball/headlines/levi-davis-news-will-start-in-arizona-bowl-243787'
+ARIZONA_NDSU_REPORT='https://www.koogasports.com/college-football/north-dakota-state-bowl-opt-outs'
+ARIZONA_NOTE='Reports identify Levi Davis for his first career start after Nick Poulos injury. QB workload is not established; team estimates are research only.'
+RESPONDER_VODICKA_REPORT='https://www.on3.com/sites/bleed-tech-blue/news/freshmen-step-into-spotlight-on-offense-as-louisiana-tech-releases-first-responder-bowl-depth-chart/'
+
 NE_KC_FIXTURE='NFL:401873139'
 NE_KC_QBS={'4240391','4431465'}
 NE_KC_QB_NOTE='Tommy DeVito is the confirmed starter, but the available sample mixes starts and relief. Team and affected QB estimates remain research only.'
@@ -566,7 +580,7 @@ TEXAS_KNIGHTEN_REPORT='https://www.si.com/college/baylor/football/spread-says-ba
 RESPONDER_FIXTURE='NCAAF:401874433'
 RESPONDER_MEM_REPORT='https://gotigersgo.com/news/2026/12/28/football-memphis-travels-to-dallas-for-servpro-first-responder-bowl-against-louisiana-tech'
 RESPONDER_LT_REPORT='https://www.koogasports.com/college-football/louisiana-tech-bowl-opt-outs'
-RESPONDER_NOTE='Memphis confirms first collegiate start for Air Noland (nine season attempts); Louisiana Tech QB roles and receiver availability remain uncertain. Team and affected QB forecasts are research only.'
+RESPONDER_NOTE='Memphis confirms first collegiate start for Air Noland (nine season attempts); Louisiana Tech depth-chart reporting identifies first-time starter Brady Vodicka; receiver availability and replacement workloads remain uncertain. Team and affected QB forecasts are research only.'
 LIBERTY_FIXTURE='NCAAF:401874395'
 LIBERTY_REPORT='https://www.audacy.com/wwl/local-sports/lsu/lsu-releases-two-deep-depth-chart-for-liberty-bowl-who-s-playing-and-who-s-sitting-out'
 LIBERTY_NOTE='LSU is without leading receiver Jackson Harris and TE Trey\'Dez Green; receiving workload redistribution is unvalidated. Team and affected QB estimates are research only.'
@@ -827,7 +841,8 @@ def football_roster_verified(fixture,team_id,player_id):
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
  identity=(fixture.get('id'),str(team_id),player_id)
- return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548'),(RELIA_FIXTURE,'57','5295814')} or (
+ return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548'),(RELIA_FIXTURE,'57','5295814'),(ARIZONA_FIXTURE,'195','5244755'),(RESPONDER_FIXTURE,'2348','5215381')} or (
+    identity[:2]==(SF_PHI_FIXTURE,'21') and player_id in SF_PHI_QBS) or (
     identity[0]==TEXAS_BOWL_FIXTURE and (identity[1],player_id) in {('142','5195300'),('239','5145459')}) or (
     identity[:2]==(TT_CFP_FIXTURE,TT_TEAM) and player_id in TT_QBS and player_id!=TT_CONFIRMED_STARTER)
 
@@ -849,13 +864,22 @@ def cfp_team_projection(row,statuses=()):
  if row.get('event_id')==HOU_PHI_FIXTURE and (not row.get('player_id') or row.get('player_id') in PHI_QBS):
   row['flags']=list(row.get('flags') or [])+[PHI_QB_NOTE]
   row['availability_uncertain']=True
+ if row.get('event_id')==SF_PHI_FIXTURE and (not row.get('player_id') or row.get('player_id') in SF_PHI_QBS):
+  row['flags']=list(row.get('flags') or [])+[SF_PHI_QB_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==CITRUS_FIXTURE and not row.get('player_id'):
+  row['flags']=list(row.get('flags') or [])+[CITRUS_NOTE]
+  row['availability_uncertain']=True
+ if row.get('event_id')==ARIZONA_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('5228762','5244755')):
+  row['flags']=list(row.get('flags') or [])+[ARIZONA_NOTE]
+  row['availability_uncertain']=True
  if row.get('event_id')==NE_KC_FIXTURE and (not row.get('player_id') or row.get('player_id') in NE_KC_QBS):
   row['flags']=list(row.get('flags') or [])+[NE_KC_QB_NOTE]
   row['availability_uncertain']=True
  if row.get('event_id')==MUSIC_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('4918099','5244730','4801299','4912067')):
   row['flags']=list(row.get('flags') or [])+[MUSIC_NOTE]
   row['availability_uncertain']=True
- if row.get('event_id')==RESPONDER_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('5165807','5079548','5150998','5296376','5184630')):
+ if row.get('event_id')==RESPONDER_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('5165807','5079548','5150998','5296376','5184630','5215381')):
   row['flags']=list(row.get('flags') or [])+[RESPONDER_NOTE]
   row['availability_uncertain']=True
  if row.get('event_id')==LIBERTY_FIXTURE and (not row.get('player_id') or row.get('player_id')=='5078810'):
@@ -942,6 +966,34 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    prior=by_player.get((tid,'4912067'),{})
    if not unavailable(prior.get('status')):
     record('4912067','Chase Sowell','WR',BOWL_AVAIL_UNCONFIRMED,'Coach Campbell called him questionable to doubtful; not confirmed out',MUSIC_PSU)
+  if fixture['id']==SF_PHI_FIXTURE and tid=='21':
+   for pid,name,pos in (('3929630','Saquon Barkley','RB'),('4360698','Joe Milton III','QB'),('4567123','Byron Young','DT')):
+    record(pid,name,pos,'Injured Reserve','Official Dec. 23 season-ending injured reserve transaction',PHI_IR_SOURCE)
+   record('4432777','Jeremiah Trotter Jr.','LB','Out','Coach confirms season-ending injury',SF_PHI_QB_SOURCE)
+   for pid,name in (('4685201','Tanner McKee'),('4879250','Cole Payton')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,'QB',prior.get('status') or 'Not listed',SF_PHI_QB_NOTE,SF_PHI_QB_SOURCE)
+  if fixture['id']==CITRUS_FIXTURE and tid=='201':
+   for pid,name,pos,detail,source in (
+    ('5080703','Isaiah Sategna III','WR','Reported no bowl practices; participation not confirmed',CITRUS_REPORT),
+    ('5141386','Tory Blaylock','RB','Reported portal departure and not expected to participate','https://theozarkedge.com/cfb/opt-outs/'),
+    ('4878109','Hayden Hansen','TE','Reported injured and doubtful; participation not established','https://www.koogaprops.com/college-football/bowl-opt-outs')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,detail,source)
+  if fixture['id']==ARIZONA_FIXTURE and tid=='195':
+   prior=by_player.get((tid,'5228762'),{})
+   if not unavailable(prior.get('status')):
+    record('5228762','Nick Poulos','QB',BOWL_AVAIL_UNCONFIRMED,'Injured in finale; Davis reported starting; participation unconfirmed',ARIZONA_OHIO_REPORT)
+   prior=by_player.get((tid,'5244755'),{})
+   if not unavailable(prior.get('status')):
+    record('5244755','Levi Davis','QB',prior.get('status') or 'Not listed',ARIZONA_NOTE,ARIZONA_OHIO_REPORT)
+  if fixture['id']==ARIZONA_FIXTURE and tid=='2449':
+   for pid,name,pos,detail in (('5228015','Reis Kessel','TE','Reported not expected to play; pending confirmation'),('5154224','DJ Scott','RB','Missed conference title game; availability unconfirmed')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,detail,ARIZONA_NDSU_REPORT)
   if fixture['id']==RESPONDER_FIXTURE and tid=='235':
    prior=by_player.get((tid,'5165807'),{})
    if not unavailable(prior.get('status')):
@@ -950,11 +1002,19 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    if not unavailable(prior.get('status')):
     fixture.setdefault('confirmed_qb',{})[tid]={'player_id':'5079548','player':'Air Noland','source_url':RESPONDER_MEM_REPORT,'detail':RESPONDER_NOTE}
     record('5079548','Air Noland','QB',prior.get('status') or 'Not listed',RESPONDER_NOTE,RESPONDER_MEM_REPORT)
+   for pid,name,pos in (('5079354','Stonka Burnside','WR'),('5220352','Hunter Tipton','TE')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,'Conflicting bowl participation reports; hold until game-day confirmation','https://www.theozarkedge.com/cfb/preview/memphis-vs-louisiana-tech-preview-2027/')
   if fixture['id']==RESPONDER_FIXTURE and tid=='2348':
+   prior=by_player.get((tid,'5215381'),{})
+   if not unavailable(prior.get('status')):
+    record('5215381','Brady Vodicka','QB',prior.get('status') or 'Not listed',RESPONDER_NOTE,RESPONDER_VODICKA_REPORT)
+
    for pid,name,pos in (('5150998','Blake Baker','QB'),('5296376','Trey Kukuk','QB'),('5218381','Jalen Mickens','WR'),('5121453','Eli Finley','TE'),('5184630','Jackson Bradley','QB')):
     prior=by_player.get((tid,pid),{})
     if not unavailable(prior.get('status')):
-     record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,'Reported departures/uncertain bowl participation; no confirmed starter or workload',RESPONDER_LT_REPORT)
+     record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,'Reported departures/uncertain bowl participation; replacement workload unconfirmed',RESPONDER_LT_REPORT)
   if fixture['id']==RELIA_FIXTURE and tid=='57':
    prior=by_player.get((tid,'5295814'),{})
    if not unavailable(prior.get('status')):

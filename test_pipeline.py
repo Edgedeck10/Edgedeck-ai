@@ -970,3 +970,22 @@ class NewYearBowlAvailabilityRegression(unittest.TestCase):
    self.assertTrue(p.cfp_team_projection({'event_id':g['id'],'player_id':pid})['availability_uncertain'])
   self.assertTrue(p.cfp_team_projection({'event_id':p.LIBERTY_FIXTURE,'player_id':'5078810'})['availability_uncertain'])
   self.assertFalse(p.cfp_team_projection({'event_id':'NCAAF:later','player_id':'5078810'}).get('availability_uncertain',False))
+
+ def test_weekend_holds_and_eagles_ir_are_scoped(self):
+  scenarios=[
+   (p.SF_PHI_FIXTURE,'NFL','21','25',{'3929630','4360698','4567123','4432777'},set()),
+   (p.CITRUS_FIXTURE,'NCAAF','201','275',set(),{'5080703','5141386','4878109'}),
+   (p.RESPONDER_FIXTURE,'NCAAF','235','2348',set(),{'5079354','5220352'}),
+   (p.ARIZONA_FIXTURE,'NCAAF','195','2449',set(),{'5228762','5228015','5154224'})]
+  for eid,sport,h,a,absent,pending in scenarios:
+   g={'id':eid,'sport':sport,'home':{'id':h},'away':{'id':a}}
+   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+   for pid in absent:self.assertTrue(p.unavailable(rows[pid]['status']))
+   for pid in pending:
+    self.assertTrue(p.football_projection_blocked(rows[pid]['status']))
+    self.assertFalse(p.unavailable(rows[pid]['status']))
+   self.assertTrue(p.cfp_team_projection({'event_id':eid})['availability_uncertain'])
+   self.assertFalse(p.reconcile_football_availability({},dict(g,id=sport+':later'),{},[]))
+  for eid,tid,pid in ((p.SF_PHI_FIXTURE,'21','4685201'),(p.SF_PHI_FIXTURE,'21','4879250'),(p.ARIZONA_FIXTURE,'195','5244755'),(p.RESPONDER_FIXTURE,'2348','5215381')):
+   self.assertTrue(p.cfp_workload_unconfirmed({'id':eid},tid,pid))
+   self.assertFalse(p.cfp_workload_unconfirmed({'id':'later'},tid,pid))
