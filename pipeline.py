@@ -543,6 +543,15 @@ ARIZONA_NDSU_REPORT='https://www.koogasports.com/college-football/north-dakota-s
 ARIZONA_NOTE='Reports identify Levi Davis for his first career start after Nick Poulos injury. QB workload is not established; team estimates are research only.'
 RESPONDER_VODICKA_REPORT='https://www.on3.com/sites/bleed-tech-blue/news/freshmen-step-into-spotlight-on-offense-as-louisiana-tech-releases-first-responder-bowl-depth-chart/'
 
+NYG_DAL_FIXTURE='NFL:401873165'
+NYG_DAL_QB='2969939'
+NYG_DAL_SOURCE='https://www.giants.com/news/jj-mccarthy-thumb-injury-update-status-jameis-winston-dallas-cowboys-week-17'
+NYG_DAL_NOTE='Giants confirm Jameis Winston starts; the available history mixes starts and relief appearances. QB and team estimates are research only.'
+NE_DEN_FIXTURE='NFL:401873157'
+NE_DEN_SOURCE='https://www.patriots.com/news/week-17-injury-report-patriots-vs-broncos'
+NE_DEN_NOTE='DeVito has limited practice with a chest injury; his history mixes starts and relief. Starting QB availability and workload are not established. Team and affected QB estimates are research only.'
+COTTON_FIXTURE='NCAAF:401874320'
+COTTON_FINAL='Official CFP game-day report, January 1 at 10:30 a.m. ET'
 NE_KC_FIXTURE='NFL:401873139'
 NE_KC_QBS={'4240391','4431465'}
 NE_KC_QB_NOTE='Tommy DeVito is the confirmed starter, but the available sample mixes starts and relief. Team and affected QB estimates remain research only.'
@@ -747,6 +756,7 @@ MIA_QBS={'4242512','4433971'}
 MIA_QB_NOTE='Malik Willis was activated, but Miami has not confirmed the starter. QB and team estimates are research only.'
 MIA_ACTIVATION='https://www.miamidolphins.com/news/dolphins-make-roster-moves-x3664'
 NFL_KNOWN_STARTERS={
+ (NYG_DAL_FIXTURE,'19'):(NYG_DAL_QB,'Jameis Winston',NYG_DAL_SOURCE),
  (PIT_TEN_FIXTURE,'23'):('4714771','Drew Allar',PIT_TEN_SOURCE),
  (NE_KC_FIXTURE,'17'):('4240391','Tommy DeVito',PATRIOTS_GAMEDAY),
  ('NFL:401873131','11'):('4429084','Anthony Richardson Sr.','https://www.colts.com/news/colts-at-titans-preview-can-anthony-richardson-sr-keep-rolling-in-week-15'),
@@ -841,6 +851,7 @@ def football_roster_verified(fixture,team_id,player_id):
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
  identity=(fixture.get('id'),str(team_id),player_id)
+ if identity in {(NYG_DAL_FIXTURE,'19',NYG_DAL_QB),(NE_DEN_FIXTURE,'17','4240391'),(NE_DEN_FIXTURE,'17','4431465')}:return True
  return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548'),(RELIA_FIXTURE,'57','5295814'),(ARIZONA_FIXTURE,'195','5244755'),(RESPONDER_FIXTURE,'2348','5215381')} or (
     identity[:2]==(SF_PHI_FIXTURE,'21') and player_id in SF_PHI_QBS) or (
     identity[0]==TEXAS_BOWL_FIXTURE and (identity[1],player_id) in {('142','5195300'),('239','5145459')}) or (
@@ -873,6 +884,10 @@ def cfp_team_projection(row,statuses=()):
  if row.get('event_id')==ARIZONA_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('5228762','5244755')):
   row['flags']=list(row.get('flags') or [])+[ARIZONA_NOTE]
   row['availability_uncertain']=True
+ for eid,qbs,note in ((NYG_DAL_FIXTURE,{NYG_DAL_QB},NYG_DAL_NOTE),(NE_DEN_FIXTURE,NE_KC_QBS,NE_DEN_NOTE)):
+  if row.get('event_id')==eid and (not row.get('player_id') or row.get('player_id') in qbs):
+   row['flags']=list(row.get('flags') or [])+[note]
+   row['availability_uncertain']=True
  if row.get('event_id')==NE_KC_FIXTURE and (not row.get('player_id') or row.get('player_id') in NE_KC_QBS):
   row['flags']=list(row.get('flags') or [])+[NE_KC_QB_NOTE]
   row['availability_uncertain']=True
@@ -953,6 +968,11 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    for entry in CFP_KNOWN_STATUSES.get((fixture['id'],str(tid)),[]):record(*entry)
    for pid,name,pos,status in CFP_INITIAL_QUARTERFINALS.get((fixture['id'],str(tid)),[]):
     prior=by_player.get((tid,pid),{})
+    if fixture['id']==COTTON_FIXTURE:
+     final_status={'5126570':'Not listed','5146845':'Not listed','5159080':'Game Time Decision'}.get(pid,status)
+     if final_status!='Not listed' or not unavailable(prior.get('status')):
+      record(pid,name,pos,final_status,COTTON_FINAL,CFP_REPORT)
+     continue
     if status=='Out' or not unavailable(prior.get('status')) or prior.get('status')=='Not on current roster':
      record(pid,name,pos,status,'Official CFP initial quarterfinal report, Dec. 29 at 8:10 p.m. ET',FIESTA_REPORT)
   if fixture['id']==MUSIC_FIXTURE and tid=='96':
@@ -1095,6 +1115,14 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    prior=by_player.get((tid,'4242512'),{})
    if not unavailable(prior.get('status')):
     record('4242512','Malik Willis','QB','Active',MIA_QB_NOTE,MIA_ACTIVATION)
+  if fixture['id']==NYG_DAL_FIXTURE and tid=='19':
+   prior=by_player.get((tid,NYG_DAL_QB),{})
+   if not unavailable(prior.get('status')):
+    record(NYG_DAL_QB,'Jameis Winston','QB',prior.get('status') or 'Not listed',NYG_DAL_NOTE,NYG_DAL_SOURCE)
+  if fixture['id']==NE_DEN_FIXTURE and tid=='17':
+   prior=by_player.get((tid,'4240391'),{})
+   if not unavailable(prior.get('status')):
+    record('4240391','Tommy DeVito','QB',prior.get('status') or 'Not listed',NE_DEN_NOTE,NE_DEN_SOURCE)
   starter=NFL_KNOWN_STARTERS.get((fixture['id'],tid))
   if starter:
    pid,name,source=starter

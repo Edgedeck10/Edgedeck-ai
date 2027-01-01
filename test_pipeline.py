@@ -490,7 +490,7 @@ class CFPAvailabilityRegression(unittest.TestCase):
 
  def test_cfp_initial_quarterfinal_report_is_fixture_scoped(self):
   for eid,home,away,out_id,uncertain_id,uncertain_status in (
-   ('NCAAF:401874320','87','2294','4837392','5159080','Questionable'),
+   ('NCAAF:401874320','87','2294','4837392','5159080','Game Time Decision'),
    ('NCAAF:401874342','61','252','5219689','5092203','Doubtful'),
    ('NCAAF:401874321','154','251','5186586','5290775','Doubtful')):
    g={'id':eid,'sport':'NCAAF','home':{'id':home},'away':{'id':away}}
@@ -989,3 +989,23 @@ class NewYearBowlAvailabilityRegression(unittest.TestCase):
   for eid,tid,pid in ((p.SF_PHI_FIXTURE,'21','4685201'),(p.SF_PHI_FIXTURE,'21','4879250'),(p.ARIZONA_FIXTURE,'195','5244755'),(p.RESPONDER_FIXTURE,'2348','5215381')):
    self.assertTrue(p.cfp_workload_unconfirmed({'id':eid},tid,pid))
    self.assertFalse(p.cfp_workload_unconfirmed({'id':'later'},tid,pid))
+
+
+ def test_january_one_cotton_and_sunday_qb_roles(self):
+  g=self.fixture(p.COTTON_FIXTURE,'87','2294')
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+  for pid in ('5126570','5146845'):
+   self.assertEqual(rows[pid]['status'],'Not listed')
+  self.assertEqual(rows['5159080']['status'],'Game Time Decision')
+  self.assertTrue(p.football_projection_blocked(rows['5159080']['status']))
+  self.assertEqual(rows['5093886']['status'],'Out')
+  self.assertEqual(rows['5093886']['detail'],p.COTTON_FINAL)
+  for eid,tid,pid,other in ((p.NYG_DAL_FIXTURE,'19',p.NYG_DAL_QB,'6'),(p.NE_DEN_FIXTURE,'17','4240391','7')):
+   g={'id':eid,'sport':'NFL','home':{'id':tid},'away':{'id':other}}
+   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+   self.assertFalse(p.unavailable(rows[pid]['status']))
+   self.assertTrue(p.cfp_workload_unconfirmed(g,tid,pid))
+   self.assertTrue(p.cfp_team_projection({'event_id':eid})['availability_uncertain'])
+   self.assertFalse(p.cfp_workload_unconfirmed(dict(g,id='NFL:later'),tid,pid))
+   if eid==p.NYG_DAL_FIXTURE:self.assertEqual(g['confirmed_qb'][tid]['player_id'],pid)
+   else:self.assertFalse(g.get('confirmed_qb'))
