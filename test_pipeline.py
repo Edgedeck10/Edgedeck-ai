@@ -491,7 +491,7 @@ class CFPAvailabilityRegression(unittest.TestCase):
  def test_cfp_initial_quarterfinal_report_is_fixture_scoped(self):
   for eid,home,away,out_id,uncertain_id,uncertain_status in (
    ('NCAAF:401874320','87','2294','4837392','5159080','Game Time Decision'),
-   ('NCAAF:401874342','61','252','5219689','5092203','Doubtful'),
+   ('NCAAF:401874342','61','252','5219689','5092203','Out'),
    ('NCAAF:401874321','154','251','5186586','5290775','Doubtful')):
    g={'id':eid,'sport':'NCAAF','home':{'id':home},'away':{'id':away}}
    rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
@@ -1009,3 +1009,21 @@ class NewYearBowlAvailabilityRegression(unittest.TestCase):
    self.assertFalse(p.cfp_workload_unconfirmed(dict(g,id='NFL:later'),tid,pid))
    if eid==p.NYG_DAL_FIXTURE:self.assertEqual(g['confirmed_qb'][tid]['player_id'],pid)
    else:self.assertFalse(g.get('confirmed_qb'))
+
+
+ def test_peach_bowl_final_and_georgia_roster_evidence(self):
+  g={'id':p.PEACH_FIXTURE,'sport':'NCAAF','home':{'id':'61'},'away':{'id':'252'},'roster_ids':['other']}
+  players=('4685578','5172095','5141671','5141756','5077226','5105269','5297763','5141749','5290851')
+  stale=[{'event_id':g['id'],'team_id':'61','player_id':pid,'player':'Player','status':p.ROSTER_UNVERIFIED} for pid in players]
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},stale)}
+  for pid in players:
+   self.assertEqual(rows[pid]['status'],'Not listed')
+   self.assertTrue(p.player_roster_eligible(g,'61',pid))
+   self.assertEqual(rows[pid]['source_url'],p.GEORGIA_ROSTER)
+  for pid in ('5092203','5130407','5139139'):
+   self.assertEqual(rows[pid]['status'],'Out')
+   self.assertEqual(rows[pid]['detail'],p.PEACH_FINAL)
+  # Membership alone must not erase any genuine injury status.
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[dict(stale[0],status='Out')])}
+  self.assertEqual(rows['4685578']['status'],'Out')
+  self.assertFalse(p.football_roster_verified(dict(g,id='NCAAF:later'),'61','4685578'))

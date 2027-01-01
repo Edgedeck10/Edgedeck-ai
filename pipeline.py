@@ -552,6 +552,9 @@ NE_DEN_SOURCE='https://www.patriots.com/news/week-17-injury-report-patriots-vs-b
 NE_DEN_NOTE='DeVito has limited practice with a chest injury; his history mixes starts and relief. Starting QB availability and workload are not established. Team and affected QB estimates are research only.'
 COTTON_FIXTURE='NCAAF:401874320'
 COTTON_FINAL='Official CFP game-day report, January 1 at 10:30 a.m. ET'
+PEACH_FIXTURE='NCAAF:401874342'
+PEACH_FINAL='Official CFP game-day report, January 1 at 2:30 p.m. ET'
+GEORGIA_ROSTER='https://georgiadogs.com/sports/football/roster/2026'
 NE_KC_FIXTURE='NFL:401873139'
 NE_KC_QBS={'4240391','4431465'}
 NE_KC_QB_NOTE='Tommy DeVito is the confirmed starter, but the available sample mixes starts and relief. Team and affected QB estimates remain research only.'
@@ -771,6 +774,15 @@ def backfield_role_note(fixture,team_id,player_id):
  return None
 
 FOOTBALL_ROSTER_EVIDENCE={
+ (PEACH_FIXTURE,'61'):[
+  (pid,name,pos,TEAM_ROSTER_MEMBERSHIP,GEORGIA_ROSTER)
+  for pid,name,pos in (
+   ('4685578','Gunner Stockton','QB'),('5172095','Bo Walker','RB'),
+   ('5141671','Talyn Taylor','WR'),('5141756','Elyiss Williams','TE'),
+   ('5077226','Peyton Woodring','PK'),('5105269','Sacovie White-Helton','WR'),
+   ('5297763','Tyler J. Williams','WR'),('5141749','CJ Wiley','WR'),
+   ('5290851','Harran Zureikat','PK'))],
+
  (FIESTA_FIXTURE,'2390'):[
   ('5159175','Malachi Toney','WR','Official Miami roster confirms membership, not game availability','https://miamihurricanes.com/sports/football/roster/season/2026-27/player/malachi-toney'),
   ('5164365','Daylyn Upshaw','WR','Official Miami roster confirms membership, not game availability','https://miamihurricanes.com/sports/football/roster/season/2026-27/player/daylyn-upshaw'),
@@ -968,6 +980,9 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    for entry in CFP_KNOWN_STATUSES.get((fixture['id'],str(tid)),[]):record(*entry)
    for pid,name,pos,status in CFP_INITIAL_QUARTERFINALS.get((fixture['id'],str(tid)),[]):
     prior=by_player.get((tid,pid),{})
+    if fixture['id']==PEACH_FIXTURE:
+     record(pid,name,pos,'Out',PEACH_FINAL,CFP_REPORT)
+     continue
     if fixture['id']==COTTON_FIXTURE:
      final_status={'5126570':'Not listed','5146845':'Not listed','5159080':'Game Time Decision'}.get(pid,status)
      if final_status!='Not listed' or not unavailable(prior.get('status')):
