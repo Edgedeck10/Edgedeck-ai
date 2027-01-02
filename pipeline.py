@@ -1131,6 +1131,17 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
       'source_url':TT_DEPTH_CHART,'detail':detail,
       'eligibility_source_url':TT_ELIGIBILITY,'availability_source_url':CFP_REPORT}
     record(qb,'Thomas Castellanos','QB','Active',detail,TT_DEPTH_CHART)
+  if fixture['id']=='NFL:401873160' and tid=='30':
+   gameday='https://www.jaguars.com/news/in-and-out-2026-week-17-bates-milum-and-thomas-inactive-for-commanders-vs-jaguars'
+   for pid,name,pos in (
+    ('3919512','Jessie Bates III','S'),('4911851','LeQuint Allen Jr.','RB'),
+    ('4432773','Brian Thomas Jr.','WR'),('4836472','Bryan Thomas Jr.','DE'),
+    ('4431463','Wyatt Milum','OL'),('4612298','Albert Regis','DT')):
+    record(pid,name,pos,'Inactive','Official Jan. 2 game-day inactive',gameday)
+   for pid,name,pos in (('4685415','Travis Hunter','WR'),('4240610','Ventrell Miller','LB')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,pos,'Active','Not on the official final inactive list; workload is not established by active status',gameday)
   if fixture['id']=='NFL:401873156' and tid=='33':
    record('4696882','Devontez Walker','WR','Injured Reserve','Placed on IR December 19; team transaction log shows no activation','https://www.baltimoreravens.com/team/transactions/')
   if fixture['id']=='NFL:401873156':

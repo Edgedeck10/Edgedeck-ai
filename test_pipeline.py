@@ -1049,6 +1049,17 @@ class NewYearBowlAvailabilityRegression(unittest.TestCase):
   self.assertTrue(p.cfp_team_projection({'event_id':g['id']})['availability_uncertain'])
 
 
+ def test_jan2_jaguars_final_inactives_are_fixture_scoped(self):
+  g={'id':'NFL:401873160','sport':'NFL','home':{'id':'30'},'away':{'id':'28'}}
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+  for pid in ('3919512','4911851','4432773','4836472','4431463','4612298'):
+   self.assertEqual(rows[pid]['status'],'Inactive')
+   self.assertTrue(p.football_projection_blocked(rows[pid]['status']))
+  self.assertEqual(rows['4685415']['status'],'Active')
+  self.assertEqual(rows['4240610']['status'],'Active')
+  self.assertFalse(p.reconcile_football_availability({},dict(g,id='NFL:later'),{},[]))
+
+
  def test_jan2_bowl_roster_evidence_and_backup_scope(self):
   for eid,tid,other,ids in (
    (p.ROSE_FIXTURE,'251','154',('5218633','5141757')),
