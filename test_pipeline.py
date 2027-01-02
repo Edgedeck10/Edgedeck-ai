@@ -492,12 +492,12 @@ class CFPAvailabilityRegression(unittest.TestCase):
   for eid,home,away,out_id,uncertain_id,uncertain_status in (
    ('NCAAF:401874320','87','2294','4837392','5159080','Game Time Decision'),
    ('NCAAF:401874342','61','252','5219689','5092203','Out'),
-   ('NCAAF:401874321','154','251','5186586','5290775','Doubtful')):
+   ('NCAAF:401874321','154','251','5186586','5290775','Out')):
    g={'id':eid,'sport':'NCAAF','home':{'id':home},'away':{'id':away}}
    rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
    self.assertTrue(p.football_projection_blocked(rows[out_id]['status']))
    self.assertEqual(rows[uncertain_id]['status'],uncertain_status)
-   self.assertEqual(rows[out_id]['source_url'],p.FIESTA_REPORT)
+   self.assertEqual(rows[out_id]['source_url'],p.ROSE_REPORT if eid==p.ROSE_FIXTURE else p.FIESTA_REPORT)
    self.assertEqual(p.reconcile_football_availability({},dict(g,id='NCAAF:later'),{},[]),[])
 
  def test_fiesta_roster_membership_and_backfield_uncertainty_are_distinct(self):
@@ -1027,3 +1027,23 @@ class NewYearBowlAvailabilityRegression(unittest.TestCase):
   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[dict(stale[0],status='Out')])}
   self.assertEqual(rows['4685578']['status'],'Out')
   self.assertFalse(p.football_roster_verified(dict(g,id='NCAAF:later'),'61','4685578'))
+
+
+ def test_rose_update_two_and_jets_qb_workload_scope(self):
+  g=self.fixture(p.ROSE_FIXTURE,'154','251')
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+  self.assertEqual(rows['4919036']['status'],'Probable')
+  self.assertEqual(rows['5290775']['status'],'Out')
+  self.assertEqual(rows['4919036']['source_url'],p.ROSE_REPORT)
+  stale=[dict(rows['4919036'],status='Out')]
+  self.assertEqual({r['player_id']:r for r in p.reconcile_football_availability({},g,{},stale)}['4919036']['status'],'Probable')
+  g={'id':p.NYJ_MIN_FIXTURE,'sport':'NFL','home':{'id':'20'},'away':{'id':'16'}}
+  rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+  self.assertEqual(rows['15864']['status'],'Questionable')
+  self.assertEqual(rows['4685413']['status'],'Not listed')
+  self.assertFalse(g.get('confirmed_qb'))
+  for pid in p.NYJ_MIN_QBS:
+   self.assertFalse(p.unavailable(rows[pid]['status']))
+   self.assertTrue(p.cfp_workload_unconfirmed(g,'20',pid))
+   self.assertFalse(p.cfp_workload_unconfirmed(dict(g,id='NFL:later'),'20',pid))
+  self.assertTrue(p.cfp_team_projection({'event_id':g['id']})['availability_uncertain'])

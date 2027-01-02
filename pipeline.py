@@ -547,6 +547,13 @@ NYG_DAL_FIXTURE='NFL:401873165'
 NYG_DAL_QB='2969939'
 NYG_DAL_SOURCE='https://www.giants.com/news/jj-mccarthy-thumb-injury-update-status-jameis-winston-dallas-cowboys-week-17'
 NYG_DAL_NOTE='Giants confirm Jameis Winston starts; the available history mixes starts and relief appearances. QB and team estimates are research only.'
+NYJ_MIN_FIXTURE='NFL:401873163'
+NYJ_MIN_QBS={'15864','4685413'}
+NYJ_MIN_SOURCE='https://www.newyorkjets.com/news/geno-smith-questionable-jets-vs-vikings-01-01-2027'
+NYJ_MIN_NOTE='Geno Smith was limited all week and is officially questionable; Cade Klubnik is the first-time starter fallback. Starting role and workload not established. Team and QB estimates are research only.'
+ROSE_FIXTURE='NCAAF:401874321'
+ROSE_UPDATE='Official CFP January 1 Update 2, preserved in Bowl Season availability archive'
+ROSE_REPORT='https://media.bowlseason.com/bowls/rose-bowl/availability/2027-01-02/'
 NE_DEN_FIXTURE='NFL:401873157'
 NE_DEN_SOURCE='https://www.patriots.com/news/week-17-injury-report-patriots-vs-broncos'
 NE_DEN_NOTE='DeVito has limited practice with a chest injury; his history mixes starts and relief. Starting QB availability and workload are not established. Team and affected QB estimates are research only.'
@@ -863,6 +870,7 @@ def football_roster_verified(fixture,team_id,player_id):
 def cfp_workload_unconfirmed(fixture,team_id,player_id):
  # Do not turn backup QB roster evidence into a prop based on past starts.
  identity=(fixture.get('id'),str(team_id),player_id)
+ if identity[:2]==(NYJ_MIN_FIXTURE,'20') and player_id in NYJ_MIN_QBS:return True
  if identity in {(NYG_DAL_FIXTURE,'19',NYG_DAL_QB),(NE_DEN_FIXTURE,'17','4240391'),(NE_DEN_FIXTURE,'17','4431465')}:return True
  return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548'),(RELIA_FIXTURE,'57','5295814'),(ARIZONA_FIXTURE,'195','5244755'),(RESPONDER_FIXTURE,'2348','5215381')} or (
     identity[:2]==(SF_PHI_FIXTURE,'21') and player_id in SF_PHI_QBS) or (
@@ -896,7 +904,7 @@ def cfp_team_projection(row,statuses=()):
  if row.get('event_id')==ARIZONA_FIXTURE and (not row.get('player_id') or row.get('player_id') in ('5228762','5244755')):
   row['flags']=list(row.get('flags') or [])+[ARIZONA_NOTE]
   row['availability_uncertain']=True
- for eid,qbs,note in ((NYG_DAL_FIXTURE,{NYG_DAL_QB},NYG_DAL_NOTE),(NE_DEN_FIXTURE,NE_KC_QBS,NE_DEN_NOTE)):
+ for eid,qbs,note in ((NYG_DAL_FIXTURE,{NYG_DAL_QB},NYG_DAL_NOTE),(NE_DEN_FIXTURE,NE_KC_QBS,NE_DEN_NOTE),(NYJ_MIN_FIXTURE,NYJ_MIN_QBS,NYJ_MIN_NOTE)):
   if row.get('event_id')==eid and (not row.get('player_id') or row.get('player_id') in qbs):
    row['flags']=list(row.get('flags') or [])+[note]
    row['availability_uncertain']=True
@@ -980,6 +988,10 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    for entry in CFP_KNOWN_STATUSES.get((fixture['id'],str(tid)),[]):record(*entry)
    for pid,name,pos,status in CFP_INITIAL_QUARTERFINALS.get((fixture['id'],str(tid)),[]):
     prior=by_player.get((tid,pid),{})
+    if fixture['id']==ROSE_FIXTURE:
+     updated_status='Probable' if pid=='4919036' else 'Out'
+     record(pid,name,pos,updated_status,ROSE_UPDATE,ROSE_REPORT)
+     continue
     if fixture['id']==PEACH_FIXTURE:
      record(pid,name,pos,'Out',PEACH_FINAL,CFP_REPORT)
      continue
@@ -1134,6 +1146,11 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    prior=by_player.get((tid,NYG_DAL_QB),{})
    if not unavailable(prior.get('status')):
     record(NYG_DAL_QB,'Jameis Winston','QB',prior.get('status') or 'Not listed',NYG_DAL_NOTE,NYG_DAL_SOURCE)
+  if fixture['id']==NYJ_MIN_FIXTURE and tid=='20':
+   for pid,name,status in (('15864','Geno Smith','Questionable'),('4685413','Cade Klubnik','Not listed')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,'QB',status if pid=='15864' else prior.get('status') or status,NYJ_MIN_NOTE,NYJ_MIN_SOURCE)
   if fixture['id']==NE_DEN_FIXTURE and tid=='17':
    prior=by_player.get((tid,'4240391'),{})
    if not unavailable(prior.get('status')):

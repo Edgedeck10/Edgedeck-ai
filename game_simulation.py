@@ -10,6 +10,7 @@ SIDES = {'Moneyline': 'home', 'Spread': 'home', 'Total': 'Over'}
 DRAWS = 8192
 MIN_REFERENCE = 100
 VERSION = 'paired-score-v1'
+MONEYLINE_BENCHMARK_START = '2027-01-02T03:56:00+00:00'
 
 
 def stamp(value):
@@ -25,6 +26,43 @@ def margin(market, line, home, away):
     if market == 'Total':
         return home + away - line
     return home - away + (line or 0)
+
+
+def moneyline_market(fixture, rows, now):
+    """Observed two-way NFL/NBA price benchmark, conditional on no push.
+
+    Annotation only: never change the model, prices, or frozen ledger entries.
+    Require one home/away pair from this pregame snapshot, not a stale quote.
+    """
+    if fixture['sport'] not in SPORTS or now < stamp(MONEYLINE_BENCHMARK_START):
+        return None
+    quotes = [r for r in rows if r.get('market') == 'Moneyline' and not r.get('player_id')]
+    if len(quotes) != 2 or {r.get('side') for r in quotes} != {'home', 'away'}:
+        return None
+    home = next(r for r in quotes if r['side']=='home')
+    away = next(r for r in quotes if r['side']=='away')
+    book, observed = home.get('bookmaker'), home.get('observed_at')
+    if not book or not observed or any(
+        r.get('sport') != fixture['sport'] or r.get('event_id') != fixture['id'] or
+        r.get('line') is not None or r.get('availability_uncertain') or
+        r.get('price_kind') != 'Observed snapshot' or r.get('bookmaker') != book or
+        r.get('observed_at') != observed or r.get('odds_updated') != observed
+        for r in quotes):
+        return None
+    try:
+        seen = stamp(observed)
+        if not now-dt.timedelta(minutes=15) <= seen <= now < stamp(fixture['start']):
+            return None
+    except (TypeError, ValueError, AttributeError):
+        return None
+    odds = [r.get('odds') for r in (home, away)]
+    if not all(isinstance(o, (int,float)) and math.isfinite(o) and abs(o)>=100 for o in odds):
+        return None
+    implied = [-o/(-o+100) if o<0 else 100/(o+100) for o in odds]
+    return {'home_no_vig': round(implied[0]/sum(implied),5),
+            'away_no_vig': round(implied[1]/sum(implied),5),
+            'bookmaker': book, 'observed_at': observed, 'home_odds': odds[0],
+            'away_odds': odds[1], 'scope': 'No-vig, conditional on no tie/push'}
 
 
 def run(cache, events, fixtures, by_event, now):
@@ -68,6 +106,7 @@ def run(cache, events, fixtures, by_event, now):
         item = {'sport': sport, 'start': fixture['start'], 'as_of': now.isoformat(),
                 'reference_games': len(past), 'home': round(mean(h for h, _ in sample), 1),
                 'away': round(mean(a for _, a in sample), 1), 'markets': {}}
+        moneyline_quote = moneyline_market(fixture, by_event.get(eid, []), now)
         for row in rows:
             market, line = row['market'], row['line']
             if market != 'Moneyline' and not isinstance(line, (int, float)):
@@ -80,11 +119,15 @@ def run(cache, events, fixtures, by_event, now):
                 'simulation': (wins + .5) / (DRAWS - pushes + 1),
                 'current': row['probability'], 'market_no_vig': row.get('market_no_vig_probability'),
             }
+            if market == 'Moneyline' and moneyline_quote:
+                item['markets'][market]['market_no_vig'] = moneyline_quote['home_no_vig']
+                item['markets'][market]['market_quote'] = moneyline_quote
         current[eid] = item
         if kickoff - now <= dt.timedelta(hours=24):
             ledger.setdefault(eid, item)
     return {'version': VERSION, 'draws': DRAWS, 'games': current,
-            'frozen_games': len(ledger), 'results': evaluate(ledger, events, now)}
+            'frozen_games': len(ledger), 'moneyline_benchmark_start': MONEYLINE_BENCHMARK_START,
+            'results': evaluate(ledger, events, now)}
 
 
 def evaluate(ledger, events, now):
