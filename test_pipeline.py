@@ -1029,14 +1029,14 @@ class NewYearBowlAvailabilityRegression(unittest.TestCase):
   self.assertFalse(p.football_roster_verified(dict(g,id='NCAAF:later'),'61','4685578'))
 
 
- def test_rose_update_two_and_jets_qb_workload_scope(self):
+ def test_rose_final_and_jets_qb_workload_scope(self):
   g=self.fixture(p.ROSE_FIXTURE,'154','251')
   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
-  self.assertEqual(rows['4919036']['status'],'Probable')
+  self.assertEqual(rows['4919036']['status'],'Not listed')
   self.assertEqual(rows['5290775']['status'],'Out')
   self.assertEqual(rows['4919036']['source_url'],p.ROSE_REPORT)
   stale=[dict(rows['4919036'],status='Out')]
-  self.assertEqual({r['player_id']:r for r in p.reconcile_football_availability({},g,{},stale)}['4919036']['status'],'Probable')
+  self.assertEqual({r['player_id']:r for r in p.reconcile_football_availability({},g,{},stale)}['4919036']['status'],'Not listed')
   g={'id':p.NYJ_MIN_FIXTURE,'sport':'NFL','home':{'id':'20'},'away':{'id':'16'}}
   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
   self.assertEqual(rows['15864']['status'],'Questionable')
@@ -1049,9 +1049,30 @@ class NewYearBowlAvailabilityRegression(unittest.TestCase):
   self.assertTrue(p.cfp_team_projection({'event_id':g['id']})['availability_uncertain'])
 
 
+ def test_jan2_bowl_roster_evidence_and_backup_scope(self):
+  for eid,tid,other,ids in (
+   (p.ROSE_FIXTURE,'251','154',('5218633','5141757')),
+   (p.ARIZONA_FIXTURE,'2449','195',('5228002',)),
+   (p.RESPONDER_FIXTURE,'2348','235',('4431484','5265463'))):
+   g=self.fixture(eid,tid,other)
+   g['roster_ids']=['other']
+   stale=[{'event_id':eid,'team_id':tid,'player_id':pid,'player':'Player','status':p.ROSTER_UNVERIFIED} for pid in ids]
+   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},stale)}
+   for pid in ids:
+    self.assertEqual(rows[pid]['status'],'Not listed')
+    self.assertTrue(p.player_roster_eligible(g,tid,pid))
+    self.assertFalse(p.football_roster_verified(dict(g,id='NCAAF:later'),tid,pid))
+   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[dict(stale[0],status='Out')])}
+   self.assertEqual(rows[ids[0]]['status'],'Out')
+  g=self.fixture(p.ARIZONA_FIXTURE,'2449','195')
+  self.assertTrue(p.cfp_workload_unconfirmed(g,'2449','5297927'))
+  self.assertFalse(p.cfp_workload_unconfirmed(dict(g,id='NCAAF:later'),'2449','5297927'))
+  self.assertFalse(p.cfp_workload_unconfirmed(g,'195','5297927'))
+
+
  def test_first_responder_and_arizona_receiver_holds_are_fixture_scoped(self):
   for eid,home,away,ids in (
-   (p.RESPONDER_FIXTURE,'2348','235',('5382992','4685517')),
+   (p.RESPONDER_FIXTURE,'2348','235',('5382992','4685517','5224217')),
    (p.ARIZONA_FIXTURE,'195','2449',('5228764',))):
    g=self.fixture(eid,home,away)
    rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}

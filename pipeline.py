@@ -552,8 +552,8 @@ NYJ_MIN_QBS={'15864','4685413'}
 NYJ_MIN_SOURCE='https://www.newyorkjets.com/news/geno-smith-questionable-jets-vs-vikings-01-01-2027'
 NYJ_MIN_NOTE='Geno Smith was limited all week and is officially questionable; Cade Klubnik is the first-time starter fallback. Starting role and workload not established. Team and QB estimates are research only.'
 ROSE_FIXTURE='NCAAF:401874321'
-ROSE_UPDATE='Official CFP January 1 Update 2, preserved in Bowl Season availability archive'
-ROSE_REPORT='https://media.bowlseason.com/bowls/rose-bowl/availability/2027-01-02/'
+ROSE_UPDATE='Official CFP game-day report, January 2 at 2:30 p.m. ET'
+ROSE_REPORT=CFP_REPORT
 NE_DEN_FIXTURE='NFL:401873157'
 NE_DEN_SOURCE='https://www.patriots.com/news/week-17-injury-report-patriots-vs-broncos'
 NE_DEN_NOTE='DeVito has limited practice with a chest injury; his history mixes starts and relief. Starting QB availability and workload are not established. Team and affected QB estimates are research only.'
@@ -781,6 +781,17 @@ def backfield_role_note(fixture,team_id,player_id):
  return None
 
 FOOTBALL_ROSTER_EVIDENCE={
+ (ROSE_FIXTURE,'251'):[
+  ('5218633','Ryan Wingo','WR','Official Rose Bowl game notes confirm roster membership; not listed on final CFP availability report','https://texaslonghorns.com/documents/download/2026/12/23/CFP_Quarterfinal_-_Rose_Bowl_vs._Wake_Forest.pdf'),
+  ('5141757','Emaree Winston','TE','Official Rose Bowl game notes confirm roster membership; not listed on final CFP availability report','https://texaslonghorns.com/documents/download/2026/12/23/CFP_Quarterfinal_-_Rose_Bowl_vs._Wake_Forest.pdf'),
+ ],
+ (ARIZONA_FIXTURE,'2449'):[
+  ('5228002','Jackson Williams','WR','Official Arizona Bowl game notes confirm roster membership; reported practicing Dec. 31','https://gobison.com/documents/download/2026/12/28/NDSU_FB_Notes_20261228.pdf'),
+ ],
+ (RESPONDER_FIXTURE,'2348'):[
+  ('4431484','Jay Wilkerson','WR','Official bowl flipcard lists him first at WR; membership does not establish workload','https://media.bowlseason.com/schedule/flipcards/2027-first-responder-bowl.pdf'),
+  ('5265463','Luke Watkins','WR','Official bowl flipcard lists him first at WR; membership does not establish workload','https://media.bowlseason.com/schedule/flipcards/2027-first-responder-bowl.pdf'),
+ ],
  (PEACH_FIXTURE,'61'):[
   (pid,name,pos,TEAM_ROSTER_MEMBERSHIP,GEORGIA_ROSTER)
   for pid,name,pos in (
@@ -872,7 +883,7 @@ def cfp_workload_unconfirmed(fixture,team_id,player_id):
  identity=(fixture.get('id'),str(team_id),player_id)
  if identity[:2]==(NYJ_MIN_FIXTURE,'20') and player_id in NYJ_MIN_QBS:return True
  if identity in {(NYG_DAL_FIXTURE,'19',NYG_DAL_QB),(NE_DEN_FIXTURE,'17','4240391'),(NE_DEN_FIXTURE,'17','4431465')}:return True
- return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548'),(RELIA_FIXTURE,'57','5295814'),(ARIZONA_FIXTURE,'195','5244755'),(RESPONDER_FIXTURE,'2348','5215381')} or (
+ return identity in {('NCAAF:401874295','84','4695867'),('NCAAF:401874409','193','5388435'),(MUSIC_FIXTURE,'96','5244730'),(RESPONDER_FIXTURE,'235','5079548'),(RELIA_FIXTURE,'57','5295814'),(ARIZONA_FIXTURE,'195','5244755'),(ARIZONA_FIXTURE,'2449','5297927'),(RESPONDER_FIXTURE,'2348','5215381')} or (
     identity[:2]==(SF_PHI_FIXTURE,'21') and player_id in SF_PHI_QBS) or (
     identity[0]==TEXAS_BOWL_FIXTURE and (identity[1],player_id) in {('142','5195300'),('239','5145459')}) or (
     identity[:2]==(TT_CFP_FIXTURE,TT_TEAM) and player_id in TT_QBS and player_id!=TT_CONFIRMED_STARTER)
@@ -989,7 +1000,7 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    for pid,name,pos,status in CFP_INITIAL_QUARTERFINALS.get((fixture['id'],str(tid)),[]):
     prior=by_player.get((tid,pid),{})
     if fixture['id']==ROSE_FIXTURE:
-     updated_status='Probable' if pid=='4919036' else 'Out'
+     updated_status='Not listed' if pid=='4919036' else 'Out'
      record(pid,name,pos,updated_status,ROSE_UPDATE,ROSE_REPORT)
      continue
     if fixture['id']==PEACH_FIXTURE:
@@ -1040,6 +1051,9 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
    if not unavailable(prior.get('status')):
     record('5244755','Levi Davis','QB',prior.get('status') or 'Not listed',ARIZONA_NOTE,ARIZONA_OHIO_REPORT)
   if fixture['id']==ARIZONA_FIXTURE and tid=='2449':
+   prior=by_player.get((tid,'5297927'),{})
+   if not unavailable(prior.get('status')):
+    record('5297927','Preston Brown','QB',prior.get('status') or 'Not listed','Hayes is expected to start; backup QB exposure is unconfirmed, so no starter workload is assumed','https://www.koogasports.com/college-football/north-dakota-state-bowl-opt-outs')
    for pid,name,pos,detail in (('5228015','Reis Kessel','TE','Reported not expected to play; pending confirmation'),('5154224','DJ Scott','RB','Missed conference title game; availability unconfirmed')):
     prior=by_player.get((tid,pid),{})
     if not unavailable(prior.get('status')):
@@ -1059,7 +1073,8 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
   if fixture['id']==RESPONDER_FIXTURE and tid=='2348':
    for pid,name,pos,detail in (
     ('5382992','Rayshun Hurt','RB','Reported absent from bowl depth chart; participation unconfirmed'),
-    ('4685517','Talyn Shettron','WR','Reported among expected departures; no game-day participation confirmation')):
+    ('4685517','Talyn Shettron','WR','Reported among expected departures; no game-day participation confirmation'),
+    ('5224217','Marcus Calwise Jr.','WR','Reported among expected departures and absent from bowl depth chart; participation unconfirmed')):
     prior=by_player.get((tid,pid),{})
     if not unavailable(prior.get('status')):
      record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,detail,'https://www.koogaprops.com/college-football/louisiana-tech-bowl-opt-outs')
