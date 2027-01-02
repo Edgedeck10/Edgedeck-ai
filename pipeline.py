@@ -1030,6 +1030,9 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
     if not unavailable(prior.get('status')):
      record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,detail,source)
   if fixture['id']==ARIZONA_FIXTURE and tid=='195':
+   prior=by_player.get((tid,'5228764'),{})
+   if not unavailable(prior.get('status')):
+    record('5228764','Riley Neer','WR',BOWL_AVAIL_UNCONFIRMED,'Reported departure; bowl game notes list him, but participation is not established','https://woub.org/2027/01/01/preview-ohio-football-heads-west-to-face-north-dakota-state-in-the-snoop-dogg-arizona-bowl/')
    prior=by_player.get((tid,'5228762'),{})
    if not unavailable(prior.get('status')):
     record('5228762','Nick Poulos','QB',BOWL_AVAIL_UNCONFIRMED,'Injured in finale; Davis reported starting; participation unconfirmed',ARIZONA_OHIO_REPORT)
@@ -1054,6 +1057,12 @@ def reconcile_football_availability(events, fixture, boxes, statuses):
     if not unavailable(prior.get('status')):
      record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,'Conflicting bowl participation reports; hold until game-day confirmation','https://www.theozarkedge.com/cfb/preview/memphis-vs-louisiana-tech-preview-2027/')
   if fixture['id']==RESPONDER_FIXTURE and tid=='2348':
+   for pid,name,pos,detail in (
+    ('5382992','Rayshun Hurt','RB','Reported absent from bowl depth chart; participation unconfirmed'),
+    ('4685517','Talyn Shettron','WR','Reported among expected departures; no game-day participation confirmation')):
+    prior=by_player.get((tid,pid),{})
+    if not unavailable(prior.get('status')):
+     record(pid,name,pos,BOWL_AVAIL_UNCONFIRMED,detail,'https://www.koogaprops.com/college-football/louisiana-tech-bowl-opt-outs')
    prior=by_player.get((tid,'5215381'),{})
    if not unavailable(prior.get('status')):
     record('5215381','Brady Vodicka','QB',prior.get('status') or 'Not listed',RESPONDER_NOTE,RESPONDER_VODICKA_REPORT)

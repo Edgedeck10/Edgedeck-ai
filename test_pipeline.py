@@ -1047,3 +1047,16 @@ class NewYearBowlAvailabilityRegression(unittest.TestCase):
    self.assertTrue(p.cfp_workload_unconfirmed(g,'20',pid))
    self.assertFalse(p.cfp_workload_unconfirmed(dict(g,id='NFL:later'),'20',pid))
   self.assertTrue(p.cfp_team_projection({'event_id':g['id']})['availability_uncertain'])
+
+
+ def test_first_responder_and_arizona_receiver_holds_are_fixture_scoped(self):
+  for eid,home,away,ids in (
+   (p.RESPONDER_FIXTURE,'2348','235',('5382992','4685517')),
+   (p.ARIZONA_FIXTURE,'195','2449',('5228764',))):
+   g=self.fixture(eid,home,away)
+   rows={r['player_id']:r for r in p.reconcile_football_availability({},g,{},[])}
+   for pid in ids:
+    self.assertEqual(rows[pid]['status'],p.BOWL_AVAIL_UNCONFIRMED)
+    self.assertTrue(p.football_projection_blocked(rows[pid]['status']))
+    self.assertFalse(p.unavailable(rows[pid]['status']))
+   self.assertFalse(p.reconcile_football_availability({},dict(g,id='NCAAF:later'),{},[]))
